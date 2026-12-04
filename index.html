@@ -240,7 +240,7 @@ function myDeviceName() {
 // ---------------------------------------------------------------
 const params = new URLSearchParams(location.search);
 let deviceId = (params.get("id") || "").trim().toLowerCase();
-try { if (!deviceId) deviceId = localStorage.getItem("breezecheckId") || ""; else localStorage.setItem("breezecheckId", deviceId); } catch (e) {}
+try { if (!deviceId) deviceId = sessionStorage.getItem("breezecheckId") || ""; else sessionStorage.setItem("breezecheckId", deviceId); } catch (e) {}
 const sessionId = Math.random().toString(36).slice(2, 10);
 let client = null, base = "", espOnline = false, lastStatusAt = 0;
 const others = {};   // websites open right now: sessionId -> {name, seen}
