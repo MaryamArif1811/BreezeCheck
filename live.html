@@ -88,6 +88,8 @@
   #conn.off { color: #c00000; }
   #idBox[hidden] { display: none; }
   #live { width: min(560px, 92vw); border: 4px solid #160694; border-radius: 50px; padding: 22px 34px 26px; font-size: 1.1rem; color: #160694; }
+  .acRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 4px solid currentColor; }
+  #live.paused { border-color: #8a8aa3; color: #6b6b85; }
   #live h2 { margin: 0 0 8px; font-size: 1.3rem; font-weight: normal; }
   #live .grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; }
   #live.alert { border-color: #c00000; color: #c00000; animation: flash 1s infinite; }
@@ -124,6 +126,10 @@
       <span>AC</span><span id="lAc">-</span>
       <span>Difference</span><span id="lDiff">-</span>
       <span>Location</span><span id="lGps">-</span>
+    </div>
+    <div class="acRow">
+      <span id="acText">AC is on: BreezeCheck is watching</span>
+      <button id="acBtn" onclick="toggleAc()">Turn AC off</button>
     </div>
   </section>
 
@@ -167,6 +173,17 @@ function useId() {
   const v = document.getElementById("idInput").value.trim().toLowerCase();
   if (!v) return;
   location.search = "?id=" + encodeURIComponent(v);
+}
+
+// AC on/off switch: off pauses the alerts
+async function toggleAc() {
+  if (!state) return;
+  const b = document.getElementById("acBtn");
+  b.disabled = true;
+  unlockAudio();
+  try { await post({ acOn: state.acOn === false ? "1" : "0" }); }
+  catch (e) { setText("conn", e.message); document.getElementById("conn").className = "off"; }
+  b.disabled = false;
 }
 
 function startLink() {
@@ -250,9 +267,14 @@ function render() {
   const live = document.getElementById("live");
   const ready = state.ac !== null && state.item.length > 0;
   live.classList.toggle("alert", state.alert);
+  const acOn = state.acOn !== false;
+  live.classList.toggle("paused", !acOn);
   setText("liveTitle",
+    !acOn ? "Live sensing (paused: AC is off)" :
     state.alert ? "⚠ " + state.item + " is open and the room is warming up!" :
     ready ? "Live sensing" : "Live sensing (finish steps 3 and 4 to start)");
+  setText("acText", acOn ? "AC is on: BreezeCheck is watching" : "AC is off: no alerts");
+  setText("acBtn", acOn ? "Turn AC off" : "Turn AC on");
   setText("lItem", state.item || "-");
   setText("lOpen", state.open ? "Open" : "Closed");
   setText("lRoom", state.room === null ? "reading..." :

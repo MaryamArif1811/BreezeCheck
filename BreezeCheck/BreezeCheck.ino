@@ -97,6 +97,7 @@ String deviceId;                // unique ID of this ESP32 (from its chip)
 String ntfyTopic;               // ntfy topic for alerts
 String mqttBase;                // "breezecheck/<deviceId>"
 bool   ntfyDone     = false;    // box 2 done
+bool   acOn         = true;     // AC on/off switch on the live page (off = no alerts)
 String addedDevices = "";       // box 1: added devices, separated by ";"
 
 float  roomTemperature = NAN;
@@ -220,7 +221,7 @@ void readGps() {
 // ======================================================================
 
 void checkAlert() {
-  bool ready = !isnan(AC_temperature) && Item_name.length() > 0;
+  bool ready = acOn && !isnan(AC_temperature) && Item_name.length() > 0;
   isHot = ready && !isnan(roomTemperature) &&
           (roomTemperature - AC_temperature) >= MIN_DIFFERENCE;
   bool shouldAlert = ready && isOpen && isHot;
@@ -240,6 +241,9 @@ void checkAlert() {
     }
     if (!alertActive) statusChanged = true;
     alertActive = true;
+  } else if (alertActive && !acOn) {
+    alertActive = false;        // AC switched off: stop alerting quietly
+    statusChanged = true;
   } else if (alertActive) {
     alertActive = false;
     statusChanged = true;
@@ -261,6 +265,7 @@ void publishStatus() {
   j += "\"ac\":"        + numOrNull(AC_temperature, 1) + ",";
   j += "\"item\":\""    + jsonEscape(Item_name) + "\",";
   j += "\"ntfyDone\":"  + String(ntfyDone ? "true" : "false") + ",";
+  j += "\"acOn\":"      + String(acOn ? "true" : "false") + ",";
   j += "\"topic\":\""   + ntfyTopic + "\",";
   j += "\"devices\":\"" + jsonEscape(addedDevices) + "\",";
   j += "\"room\":"      + numOrNull(roomTemperature, 1) + ",";
@@ -286,6 +291,9 @@ void applySetting(const String& key, const String& value) {
   } else if (key == "item") {
     String v = value; v.trim();
     if (v.length() > 0 && v.length() <= 40) Item_name = v;
+  } else if (key == "acOn") {
+    acOn = (value == "1");
+    checkAlert();
   } else if (key == "ntfy") {
     ntfyDone = (value == "1");
   } else if (key == "addDevice") {
