@@ -113,6 +113,9 @@
   .modalBox { min-height: 300px; animation: pop .5s ease-out; }
   .modalBox .body { padding-bottom: 150px; }
   .btnRow { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .typeRow { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .typeRow button { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
+  .typeRow button.sel { background: #160694; color: #FFFFFF; }
   .nameRow { display: flex; gap: 10px; align-items: center; }
   .nameRow input { flex: 1; min-width: 0; height: 38px; padding: 0 16px; }
   .whiteBtn, #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
@@ -200,7 +203,7 @@
         <a class="badge" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank"><img src="googleplay-badge.png" alt="Get it on Google Play"></a>
       </div>
       <p class="note pwa">Don't have a phone or tablet? <a href="https://ntfy.sh/app" target="_blank">Use ntfy in your browser</a></p>
-      <p class="note">Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):</p>
+      <p class="note" id="subNote">Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):</p>
       <div class="row topicRow">
         <input id="topic" class="topic" readonly value="...">
         <button onclick="copyTopic()" id="copyBtn">Copy</button>
@@ -596,6 +599,7 @@ function render() {
       });
       document.getElementById("addBtn").textContent = "Add another";
     }
+    showSubscribe();
   }
 
   const topicBox = document.getElementById("topic");
@@ -642,8 +646,7 @@ async function searchDevices() {
       if (e.name === "NotFoundError") return;           // pop-up closed without choosing
       return searchDevicesOnPage();                     // Bluetooth off / blocked: use our pop-up
     }
-    if (dev && dev.name) return addNamedDevice(dev.name);
-    return askDeviceName();          // no name from Bluetooth: ask for one
+    return askDeviceName(dev && dev.name ? dev.name : "");   // name it and say phone/tablet or computer
   }
   return searchDevicesOnPage();
 }
@@ -657,18 +660,38 @@ async function addNamedDevice(name) {
   }
 }
 
-// "Can't find your device?" or a device with no name: type the name yourself
-function askDeviceName() {
+// Name pop-up: type the name and pick phone/tablet or computer
+// (saved as "📱 name" or "💻 name" so Step 2 knows which button to show)
+function askDeviceName(prefill) {
   document.getElementById("devModal").hidden = false;
   document.getElementById("devList").innerHTML = '<div class="title">Name your device</div>' +
-    '<p class="note">Type the name of the device where you\'ll get notifications.</p>' +
+    '<p class="note">Type the name of the device where you\'ll get notifications, and pick what kind it is.</p>' +
+    '<div class="typeRow"><button id="tPhone">📱 Phone / tablet</button><button id="tComp">💻 Computer</button></div>' +
     '<div class="nameRow"><input id="devName" maxlength="40" placeholder="e.g. Maryam\'s iPad"><button id="devNameBtn">Add</button></div>' +
     '<p class="note" id="devMsg"></p>';
-  const go = () => { const v = document.getElementById("devName").value.trim(); if (v) addNamedDevice(v); };
+  let kind = "";
+  const pickKind = k => {
+    kind = k;
+    document.getElementById("tPhone").classList.toggle("sel", k === "📱");
+    document.getElementById("tComp").classList.toggle("sel", k === "💻");
+  };
+  document.getElementById("tPhone").onclick = () => pickKind("📱");
+  document.getElementById("tComp").onclick = () => pickKind("💻");
+  const nameBox = document.getElementById("devName");
+  nameBox.value = typeof prefill === "string" ? prefill : "";
+  const go = () => {
+    const v = nameBox.value.trim(), m = document.getElementById("devMsg");
+    if (!v) { m.textContent = "Type a name for the device."; return; }
+    if (!kind) { m.textContent = "Pick Phone / tablet or Computer."; return; }
+    addNamedDevice(kind + " " + v);
+  };
   document.getElementById("devNameBtn").onclick = go;
-  document.getElementById("devName").onkeydown = e => { if (e.key === "Enter") go(); };
-  document.getElementById("devName").focus();
+  nameBox.onkeydown = e => { if (e.key === "Enter") go(); };
+  nameBox.focus();
 }
+
+// 📱 or 💻 for a device found by the on-page search (from its name)
+function kindOf(name) { return /iPhone|iPad|Android|phone|tablet/i.test(name) ? "📱" : "💻"; }
 
 async function searchDevicesOnPage() {
   const modal = document.getElementById("devModal");
@@ -689,7 +712,7 @@ async function searchDevicesOnPage() {
     btn.onclick = async () => {
       btn.disabled = true;
       try {
-        await post({ addDevice: d.name + (d.id === sessionId ? "" : " (" + d.id.slice(0, 4) + ")") });
+        await post({ addDevice: kindOf(d.name) + " " + d.name + (d.id === sessionId ? "" : " (" + d.id.slice(0, 4) + ")") });
         closeDevices(); lastDevices = null; render();
       } catch (e) {
         btn.disabled = false;
@@ -711,10 +734,21 @@ const isAndroid = /Android/.test(navigator.userAgent);
 function subscribeTopic() {
   if (!deviceId) return;
   const topic = "breezecheck-" + deviceId;
-  window.open(isAndroid ? "ntfy://ntfy.sh/" + topic : "https://ntfy.sh/" + topic, "_blank");
+  window.open(isAndroid && addedKind() !== "computer" ? "ntfy://ntfy.sh/" + topic : "https://ntfy.sh/" + topic, "_blank");
+}
+// Last device added in Step 1: "computer", "phone" or "" (not known)
+function addedKind() {
+  if (!state || !state.devices) return "";
+  const last = state.devices.split(";").pop();
+  return last.startsWith("💻") ? "computer" : last.startsWith("📱") ? "phone" : "";
 }
 function showSubscribe() {
-  const can = !!deviceId && !isIOS;
+  const kind = addedKind();
+  const can = !!deviceId && (kind ? kind === "computer" : !isIOS);
+  document.getElementById("subNote").innerHTML = kind === "phone"
+    ? "On your phone or tablet, open ntfy, tap <b>+</b> and type or paste this topic:"
+    : kind === "computer" ? "Tap <b>Subscribe</b> to open ntfy in the browser:"
+    : "Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):";
   document.getElementById("subBtn").hidden = !can;
   document.getElementById("copyBtn").hidden = can;
 }
