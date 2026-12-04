@@ -27,12 +27,12 @@
     --c: #160694;
     position: relative; width: min(560px, 92vw);
     background: #FFFFFF; color: var(--c);
-    border: 8px solid var(--c); border-radius: 50px;
+    border: 4px solid var(--c); border-radius: 50px;
     overflow: hidden; transform-origin: center;
     transition: background .4s, color .4s, border-color .4s;
   }
   .box.done { --c: #36731f; background: #d7faca; }
-  .label { padding: 14px 34px 10px; font-size: 1.15rem; border-bottom: 8px solid var(--c); transition: border-color .4s; }
+  .label { padding: 14px 34px 10px; font-size: 1.15rem; border-bottom: 4px solid var(--c); transition: border-color .4s; }
   .body { padding: 18px 34px 34px; padding-right: 145px; font-size: 1.2rem; line-height: 1.45; }
   .body p { margin: 0 0 12px; }
   .title { font-size: 1.45rem; margin-bottom: 10px; }
@@ -82,11 +82,12 @@
   .pop { animation: pop 1s ease-in-out; }
 
   /* Live sensing panel */
+  .nav { font-size: 1.15rem; padding: 11px 28px; }
   footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
   #conn { width: min(560px, 92vw); text-align: center; font-size: 1rem; margin: -12px 0 -14px; }
   #conn.off { color: #c00000; }
   #idBox[hidden] { display: none; }
-  #live { width: min(560px, 92vw); border: 8px solid #160694; border-radius: 50px; padding: 22px 34px 26px; font-size: 1.1rem; color: #160694; }
+  #live { width: min(560px, 92vw); border: 4px solid #160694; border-radius: 50px; padding: 22px 34px 26px; font-size: 1.1rem; color: #160694; }
   #live h2 { margin: 0 0 8px; font-size: 1.3rem; font-weight: normal; }
   #live .grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; }
   #live.alert { border-color: #c00000; color: #c00000; animation: flash 1s infinite; }
@@ -179,17 +180,7 @@
   </section>
 
   <!-- Live readings -->
-  <section id="live">
-    <h2 id="liveTitle">Live sensing</h2>
-    <div class="grid">
-      <span>Item</span><span id="lItem">-</span>
-      <span>Status</span><span id="lOpen">-</span>
-      <span>Room</span><span id="lRoom">-</span>
-      <span>AC</span><span id="lAc">-</span>
-      <span>Difference</span><span id="lDiff">-</span>
-      <span>Location</span><span id="lGps">-</span>
-    </div>
-  </section>
+  <a class="btn nav" id="toLive" href="live.html">Live sensing &rarr;</a>
 
 </main>
 
@@ -232,7 +223,10 @@ function useId() {
   location.search = "?id=" + encodeURIComponent(v);
 }
 
+function liveLink() { return "live.html?id=" + encodeURIComponent(deviceId); }
+
 function startLink() {
+  document.getElementById("toLive").href = liveLink();
   if (!deviceId) {
     document.getElementById("idBox").hidden = false;
     setText("conn", "");
@@ -340,38 +334,13 @@ function render() {
   // Next step to do: scroll + enlarge when it changes
   let next = boxes.findIndex((b, i) => !isDone(i));
   if (next !== current) {
+    const wasWorking = current >= 0;
     current = next;
     if (next >= 0) spotlight(next);
-    else if (!typing()) document.getElementById("live").scrollIntoView({ behavior: "smooth", block: "center" });
+    // All 4 steps just finished: go to the live sensing page
+    else if (wasWorking) setTimeout(() => { location.href = liveLink(); }, 1500);
   }
 
-  // Live panel
-  const live = document.getElementById("live");
-  const ready = state.ac !== null && state.item.length > 0;
-  live.classList.toggle("alert", state.alert);
-  setText("liveTitle",
-    state.alert ? "⚠ " + state.item + " is open and the room is warming up!" :
-    ready ? "Live sensing" : "Live sensing (finish steps 3 and 4 to start)");
-  setText("lItem", state.item || "-");
-  setText("lOpen", state.open ? "Open" : "Closed");
-  setText("lRoom", state.room === null ? "reading..." :
-    state.room + " °C" + (state.humidity !== null ? "  (" + state.humidity + "% humidity)" : ""));
-  setText("lAc", state.ac === null ? "-" : state.ac + " °C");
-  setText("lDiff", (state.ac === null || state.room === null) ? "-" :
-    (state.room - state.ac >= 0 ? "+" : "") + (state.room - state.ac).toFixed(1) + " °C" + (state.hot ? " (too warm)" : ""));
-  const g = document.getElementById("lGps");
-  if (state.gps && state.gps !== lastGps) {
-    lastGps = state.gps;
-    g.innerHTML = "";
-    const a = document.createElement("a");
-    a.href = "https://www.google.com/maps/search/?api=1&query=" + state.gps;
-    a.target = "_blank"; a.textContent = "Open in Maps"; a.style.color = "inherit";
-    g.appendChild(a);
-  } else if (!state.gps) {
-    setText("lGps", "searching for satellites (" + state.sats + " found)");
-  }
-
-  if (state.alert) beep();
   if (needEqualize) { needEqualize = false; equalize(); }
 }
 
