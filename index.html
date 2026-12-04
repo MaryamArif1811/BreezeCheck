@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BreezeCheck</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #FFFFFF; }
+  body { font-family: Corbel, "Segoe UI", Candara, sans-serif; font-weight: normal; color: #160694; overflow-x: hidden; }
+
+  header {
+    width: 100%; background: #160694; height: 96px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  header h1 {
+    margin: 0; color: #FFFFFF; font-family: Corbel, "Segoe UI", sans-serif;
+    font-weight: bold; font-size: 2.6rem; letter-spacing: .5px;
+  }
+  .emoji { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-weight: normal; }
+
+  main { display: flex; flex-direction: column; align-items: center; gap: 34px; padding: 40px 16px 60px; }
+
+  /* The step boxes */
+  .box {
+    --c: #160694;
+    position: relative; width: min(560px, 92vw);
+    background: #FFFFFF; color: var(--c);
+    border: 8px solid var(--c); border-radius: 50px;
+    overflow: hidden; transform-origin: center;
+    transition: background .4s, color .4s, border-color .4s;
+  }
+  .box.done { --c: #36731f; background: #d7faca; }
+  .label { padding: 14px 34px 10px; font-size: 1.15rem; border-bottom: 8px solid var(--c); transition: border-color .4s; }
+  .body { padding: 18px 34px 34px; padding-right: 145px; font-size: 1.2rem; line-height: 1.45; }
+  .body p { margin: 0 0 12px; }
+  .title { font-size: 1.45rem; margin-bottom: 10px; }
+  .note { font-size: 1rem; opacity: .85; }
+
+  /* Bottom-right corner: icon, with the button below it */
+  .corner { position: absolute; right: 28px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  /* Phones: icon + button sit below the text, still in the bottom-right corner */
+  @media (max-width: 600px) {
+    .label { padding: 12px 26px 8px; }
+    .body { padding: 14px 26px 6px; }
+    .box { display: flex; flex-direction: column; }
+    .corner { position: static; padding: 0 26px 22px; margin-left: auto; margin-top: auto; width: fit-content; }
+  }
+  .corner svg { width: 72px; height: 72px; fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .4s; }
+
+  button, .btn {
+    font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.05rem;
+    background: #160694; color: #FFFFFF; border: none; border-radius: 50px;
+    padding: 9px 22px; cursor: pointer; text-decoration: none; display: inline-block;
+  }
+  .done button, .done .btn { background: #36731f; }
+  button:disabled { opacity: .5; cursor: default; }
+
+  .stores { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 12px; }
+  .box .stores a { border: 3px solid var(--c); color: var(--c); background: transparent; padding: 6px 16px; }
+
+  input {
+    font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.15rem; color: var(--c);
+    border: 3px solid var(--c); border-radius: 50px; padding: 8px 16px; background: #FFFFFF;
+    outline: none; width: 100%;
+  }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row input { flex: 1; min-width: 0; }
+  .topic { font-family: Consolas, monospace; font-size: 1rem; }
+  .err { color: #c00000; font-size: 1rem; min-height: 1.2em; margin-top: 6px; }
+
+  /* Searching for devices */
+  .searching { display: flex; align-items: center; gap: 10px; }
+  .spinner { width: 22px; height: 22px; border: 4px solid var(--c); border-top-color: transparent; border-radius: 50%; animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .dev { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 3px solid var(--c); border-radius: 50px; padding: 6px 8px 6px 16px; margin-bottom: 8px; }
+  .dev button { padding: 6px 16px; font-size: .95rem; }
+
+  /* Enlarge, then back to normal */
+  @keyframes pop { 0% { transform: scale(1); } 45% { transform: scale(1.07); } 100% { transform: scale(1); } }
+  .pop { animation: pop 1s ease-in-out; }
+
+  /* Live sensing panel */
+  footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
+  #conn { width: min(560px, 92vw); text-align: center; font-size: 1rem; margin: -12px 0 -14px; }
+  #conn.off { color: #c00000; }
+  #idBox[hidden] { display: none; }
+  #live { width: min(560px, 92vw); border: 4px solid #160694; border-radius: 30px; padding: 18px 28px; font-size: 1.1rem; color: #160694; }
+  #live h2 { margin: 0 0 8px; font-size: 1.3rem; font-weight: normal; }
+  #live .grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; }
+  #live.alert { border-color: #c00000; color: #c00000; animation: flash 1s infinite; }
+  @keyframes flash { 50% { background: #ffe1e1; } }
+</style>
+</head>
+<body>
+
+<header><h1><span class="emoji">&#x2744;&#xFE0F;</span>BreezeCheck<span class="emoji">&#x2744;&#xFE0F;</span></h1></header>
+
+<main>
+  <p id="conn">Connecting to BreezeCheck...</p>
+
+  <!-- Shown only if the page was opened without a BreezeCheck ID -->
+  <section class="box" id="idBox" hidden>
+    <div class="label">Connect</div>
+    <div class="body">
+      <div class="title">Enter your BreezeCheck ID</div>
+      <p class="note">It's the part after ?id= in the link the setup page opens, and it's also shown in Arduino's Serial Monitor (e.g. a1b2c3d4e5f6).</p>
+      <div class="row"><input id="idInput" placeholder="BreezeCheck ID" autocapitalize="none"><button onclick="useId()">Done</button></div>
+    </div>
+  </section>
+
+  <!-- Box 1: Add a device -->
+  <section class="box" id="b1">
+    <div class="label">Step 1</div>
+    <div class="body">
+      <div class="title">Add a device</div>
+      <div id="b1content">
+        <p class="note">Open this website on the device where you'll get notifications, then tap Add a device.</p>
+      </div>
+    </div>
+    <div class="corner">
+      <svg viewBox="0 0 64 64"><rect x="20" y="10" width="24" height="44" rx="5"/><line x1="29" y1="48" x2="35" y2="48"/><path d="M6 22a16 16 0 0 1 0 20"/><path d="M12 26a9 9 0 0 1 0 12"/><path d="M58 22a16 16 0 0 0 0 20"/><path d="M52 26a9 9 0 0 0 0 12"/></svg>
+      <button id="addBtn" onclick="searchDevices()">Add a device</button>
+    </div>
+  </section>
+
+  <!-- Box 2: Install ntfy -->
+  <section class="box" id="b2">
+    <div class="label">Step 2</div>
+    <div class="body">
+      <div class="title">Install the ntfy app on your added device</div>
+      <div class="stores">
+        <a class="btn" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank">App Store</a>
+        <a class="btn" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank">Google Play</a>
+      </div>
+      <p class="note">Open ntfy, tap <b>+</b> and subscribe to this topic:</p>
+      <div class="row">
+        <input id="topic" class="topic" readonly value="...">
+        <button onclick="copyTopic()" id="copyBtn">Copy</button>
+      </div>
+    </div>
+    <div class="corner">
+      <svg viewBox="0 0 64 64"><rect x="18" y="6" width="28" height="52" rx="5"/><line x1="28" y1="52" x2="36" y2="52"/><path d="M25 36v-7a7 7 0 0 1 14 0v7l3 3H22z"/><path d="M29.5 42a2.5 2.5 0 0 0 5 0"/></svg>
+      <button id="ntfyBtn" onclick="ntfyDone()">Done</button>
+    </div>
+  </section>
+
+  <!-- Box 3: AC temperature -->
+  <section class="box" id="b3">
+    <div class="label">Step 3</div>
+    <div class="body">
+      <div class="title">Input AC temperature</div>
+      <div class="row">
+        <input id="ac" type="number" inputmode="decimal" min="10" max="35" step="0.5" placeholder="e.g. 24">
+        <span>°C</span>
+      </div>
+      <div class="err" id="acErr"></div>
+    </div>
+    <div class="corner">
+      <svg viewBox="0 0 64 64"><path d="M26 38V12a6 6 0 0 1 12 0v26a10 10 0 1 1-12 0z"/><line x1="32" y1="22" x2="32" y2="42"/><line x1="44" y1="14" x2="50" y2="14"/><line x1="44" y1="22" x2="50" y2="22"/><line x1="44" y1="30" x2="50" y2="30"/></svg>
+      <button onclick="saveAc()">Done</button>
+    </div>
+  </section>
+
+  <!-- Box 4: Item name -->
+  <section class="box" id="b4">
+    <div class="label">Step 4</div>
+    <div class="body">
+      <div class="title">Input the name of the item you're placing the magnetic sensors on</div>
+      <input id="item" type="text" maxlength="40" placeholder="e.g. Bedroom window">
+      <div class="err" id="itemErr"></div>
+    </div>
+    <div class="corner">
+      <svg viewBox="0 0 64 64"><rect x="6" y="10" width="34" height="44" rx="2"/><line x1="23" y1="10" x2="23" y2="54"/><line x1="6" y1="32" x2="40" y2="32"/><rect x="45" y="22" width="6" height="18" rx="1.5"/><rect x="54" y="22" width="6" height="18" rx="1.5"/></svg>
+      <button onclick="saveItem()">Done</button>
+    </div>
+  </section>
+
+  <!-- Live readings -->
+  <section id="live">
+    <h2 id="liveTitle">Live sensing</h2>
+    <div class="grid">
+      <span>Item</span><span id="lItem">-</span>
+      <span>Status</span><span id="lOpen">-</span>
+      <span>Room</span><span id="lRoom">-</span>
+      <span>AC</span><span id="lAc">-</span>
+      <span>Difference</span><span id="lDiff">-</span>
+      <span>Location</span><span id="lGps">-</span>
+    </div>
+  </section>
+
+</main>
+
+<footer><span class="emoji">&#x2744;&#xFE0F;</span> Made by Maryam Arif Year 8A <span class="emoji">&#x2744;&#xFE0F;</span></footer>
+
+<script>
+const boxes = ["b1", "b2", "b3", "b4"].map(id => document.getElementById(id));
+let state = null, current = -1, filledInputs = false, searching = false;
+let audioCtx = null;
+
+// A friendly name for this device, e.g. "Android phone", "iPhone", "Windows PC"
+function myDeviceName() {
+  const ua = navigator.userAgent;
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua)) return "iPad";
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? "Android phone" : "Android tablet";
+  if (/Windows/.test(ua)) return "Windows PC";
+  if (/Macintosh/.test(ua)) return "Mac";
+  if (/Linux/.test(ua)) return "Linux PC";
+  return "Device";
+}
+
+// ---------------------------------------------------------------
+//  Link to the ESP32 through the free HiveMQ message service (MQTT)
+//    breezecheck/<id>/status  <- readings from the ESP32
+//    breezecheck/<id>/online  <- "1" while the ESP32 is connected
+//    breezecheck/<id>/set     -> settings to the ESP32, e.g. "ac=24"
+//    breezecheck/<id>/hello   <-> websites that are open right now
+// ---------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+let deviceId = (params.get("id") || "").trim().toLowerCase();
+try { if (!deviceId) deviceId = localStorage.getItem("breezecheckId") || ""; else localStorage.setItem("breezecheckId", deviceId); } catch (e) {}
+const sessionId = Math.random().toString(36).slice(2, 10);
+let client = null, base = "", espOnline = false, lastStatusAt = 0;
+const others = {};   // websites open right now: sessionId -> {name, seen}
+
+function useId() {
+  const v = document.getElementById("idInput").value.trim().toLowerCase();
+  if (!v) return;
+  location.search = "?id=" + encodeURIComponent(v);
+}
+
+function startLink() {
+  if (!deviceId) {
+    document.getElementById("idBox").hidden = false;
+    setText("conn", "");
+    return;
+  }
+  base = "breezecheck/" + deviceId;
+  client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt", { clientId: "bcweb-" + sessionId, reconnectPeriod: 3000 });
+  client.on("connect", () => {
+    client.subscribe([base + "/status", base + "/online", base + "/hello"]);
+    sayHello();
+    updateConn();
+  });
+  client.on("close", updateConn);
+  client.on("message", (topic, payload) => {
+    const msg = payload.toString();
+    if (topic === base + "/status") {
+      try { state = JSON.parse(msg); lastStatusAt = Date.now(); espOnline = true; render(); } catch (e) {}
+    } else if (topic === base + "/online") {
+      espOnline = msg === "1";
+    } else if (topic === base + "/hello") {
+      try { const h = JSON.parse(msg); others[h.sid] = { name: h.name, seen: Date.now() }; } catch (e) {}
+    }
+    updateConn();
+  });
+  setInterval(sayHello, 5000);
+  setInterval(updateConn, 2000);
+}
+
+function sayHello() {
+  if (client && client.connected) client.publish(base + "/hello", JSON.stringify({ sid: sessionId, name: myDeviceName() }));
+}
+
+function updateConn() {
+  const e = document.getElementById("conn");
+  const fresh = Date.now() - lastStatusAt < 15000;
+  if (!client || !client.connected) { e.className = "off"; setText("conn", "Connecting to the internet..."); }
+  else if (!espOnline || !fresh) { e.className = "off"; setText("conn", "BreezeCheck is offline - check that it's switched on and set up on WiFi."); }
+  else { e.className = ""; setText("conn", "BreezeCheck is online" + (state && state.wifi ? " (on " + state.wifi + ")" : "")); }
+}
+
+// Sends settings to the ESP32 and waits for it to confirm
+async function post(values) {
+  if (!client || !client.connected || !espOnline) throw new Error("BreezeCheck is offline.");
+  for (const [k, v] of Object.entries(values)) client.publish(base + "/set", k + "=" + v);
+  const t0 = lastStatusAt;
+  for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 250)); if (lastStatusAt > t0) return; }
+  throw new Error("BreezeCheck didn't answer - try again.");
+}
+
+// Make all boxes the same height (the tallest one)
+function equalize() {
+  boxes.forEach(b => b.style.height = "auto");
+  const h = Math.max(...boxes.map(b => b.offsetHeight));
+  boxes.forEach(b => b.style.height = h + "px");
+}
+
+// Only change text when it actually changed (avoids flicker)
+function setText(id, t) { const e = document.getElementById(id); if (e.textContent !== t) e.textContent = t; }
+function typing() { const a = document.activeElement; return a && a.tagName === "INPUT"; }
+let lastDevices = null, lastGps = null, needEqualize = true;
+
+// Scroll to a box, enlarge it, then back to normal size (never while typing)
+function spotlight(i) {
+  const b = boxes[i];
+  if (!typing()) b.scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }, 500);
+}
+
+function isDone(i) {
+  if (!state) return false;
+  return [state.devices.length > 0, state.ntfyDone, state.ac !== null, state.item.length > 0][i];
+}
+
+function render() {
+  if (!state) return;
+  boxes.forEach((b, i) => b.classList.toggle("done", isDone(i)));
+
+  // Box 1 content
+  if (!searching && state.devices !== lastDevices) {
+    lastDevices = state.devices;
+    needEqualize = true;
+    const c = document.getElementById("b1content");
+    if (state.devices.length > 0) {
+      c.innerHTML = "";
+      state.devices.split(";").forEach(d => {
+        const p = document.createElement("p"); p.textContent = "Added: " + d; c.appendChild(p);
+      });
+      document.getElementById("addBtn").textContent = "Add another";
+    }
+  }
+
+  const topicBox = document.getElementById("topic");
+  if (topicBox.value !== state.topic) topicBox.value = state.topic;
+
+  // ESP32 restarted (settings reset): clear the inputs again
+  if (filledInputs && state.ac === null && state.item === "" && !typing()) {
+    document.getElementById("ac").value = ""; document.getElementById("item").value = ""; filledInputs = false;
+  }
+  if (!filledInputs) {
+    if (state.ac !== null) document.getElementById("ac").value = state.ac;
+    document.getElementById("item").value = state.item;
+    filledInputs = true;
+  }
+
+  // Next step to do: scroll + enlarge when it changes
+  let next = boxes.findIndex((b, i) => !isDone(i));
+  if (next !== current) {
+    current = next;
+    if (next >= 0) spotlight(next);
+    else if (!typing()) document.getElementById("live").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  // Live panel
+  const live = document.getElementById("live");
+  const ready = state.ac !== null && state.item.length > 0;
+  live.classList.toggle("alert", state.alert);
+  setText("liveTitle",
+    state.alert ? "⚠ " + state.item + " is open and the room is warming up!" :
+    ready ? "Live sensing" : "Live sensing (finish steps 3 and 4 to start)");
+  setText("lItem", state.item || "-");
+  setText("lOpen", state.open ? "Open" : "Closed");
+  setText("lRoom", state.room === null ? "reading..." :
+    state.room + " °C" + (state.humidity !== null ? "  (" + state.humidity + "% humidity)" : ""));
+  setText("lAc", state.ac === null ? "-" : state.ac + " °C");
+  setText("lDiff", (state.ac === null || state.room === null) ? "-" :
+    (state.room - state.ac >= 0 ? "+" : "") + (state.room - state.ac).toFixed(1) + " °C" + (state.hot ? " (too warm)" : ""));
+  const g = document.getElementById("lGps");
+  if (state.gps && state.gps !== lastGps) {
+    lastGps = state.gps;
+    g.innerHTML = "";
+    const a = document.createElement("a");
+    a.href = "https://www.google.com/maps/search/?api=1&query=" + state.gps;
+    a.target = "_blank"; a.textContent = "Open in Maps"; a.style.color = "inherit";
+    g.appendChild(a);
+  } else if (!state.gps) {
+    setText("lGps", "searching for satellites (" + state.sats + " found)");
+  }
+
+  if (state.alert) beep();
+  if (needEqualize) { needEqualize = false; equalize(); }
+}
+
+// ---- Box 1: Add a device ----
+async function searchDevices() {
+  searching = true;
+  const c = document.getElementById("b1content");
+  c.innerHTML = '<div class="searching"><div class="spinner"></div><span>Searching for devices...</span></div>';
+  document.getElementById("addBtn").disabled = true;
+  await new Promise(r => setTimeout(r, 3000));
+  const now = Date.now();
+  const list = [{ id: sessionId, name: myDeviceName() }].concat(
+    Object.entries(others).filter(([sid, o]) => sid !== sessionId && now - o.seen < 15000).map(([sid, o]) => ({ id: sid, name: o.name })));
+  c.innerHTML = "";
+  if (list.length === 0) {
+    c.innerHTML = '<p class="note">No devices found. Open this website on the device, then try again.</p>';
+  }
+  list.forEach(d => {
+    const row = document.createElement("div"); row.className = "dev";
+    const name = d.name + (d.id === sessionId ? " (this device)" : "");
+    const span = document.createElement("span"); span.textContent = name;
+    const btn = document.createElement("button"); btn.textContent = "Add";
+    btn.onclick = async () => {
+      try { await post({ addDevice: d.name + (d.id === sessionId ? "" : " (" + d.id.slice(0, 4) + ")") }); } catch (e) {}
+      searching = false; lastDevices = null; render();
+    };
+    row.appendChild(span); row.appendChild(btn); c.appendChild(row);
+  });
+  document.getElementById("addBtn").disabled = false;
+  equalize();
+}
+
+// ---- Box 2: ntfy ----
+function copyTopic() {
+  const t = document.getElementById("topic");
+  t.select(); t.setSelectionRange(0, 99);
+  try { document.execCommand("copy"); document.getElementById("copyBtn").textContent = "Copied"; } catch (e) {}
+}
+async function ntfyDone() { unlockAudio(); try { await post({ ntfy: "1" }); } catch (e) { alertBox(e.message); } }
+function alertBox(m) { setText("conn", m); document.getElementById("conn").className = "off"; }
+
+// ---- Box 3 & 4 ----
+async function saveAc() {
+  unlockAudio();
+  const e = document.getElementById("acErr"); e.textContent = "";
+  const v = parseFloat(document.getElementById("ac").value);
+  if (isNaN(v) || v < 10 || v > 35) { e.textContent = "AC temperature must be 10-35 °C"; return; }
+  try { await post({ ac: v }); }
+  catch (x) { e.textContent = x.message; }
+}
+async function saveItem() {
+  unlockAudio();
+  const e = document.getElementById("itemErr"); e.textContent = "";
+  const v = document.getElementById("item").value.trim();
+  if (!v || v.length > 40) { e.textContent = "Name must be 1-40 characters"; return; }
+  try { await post({ item: v }); }
+  catch (x) { e.textContent = x.message; }
+}
+
+// Beep while an alert is active (browsers allow sound only after a tap)
+function unlockAudio() { if (!audioCtx) { try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } }
+function beep() {
+  if (!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+  g.gain.value = 0.2; o.start(); o.stop(audioCtx.currentTime + 0.3);
+}
+document.addEventListener("click", unlockAudio);
+window.addEventListener("resize", equalize);
+if (document.fonts) document.fonts.ready.then(equalize);
+
+startLink();
+</script>
+</body>
+</html>
