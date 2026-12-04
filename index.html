@@ -7,6 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
 <style>
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; background: #FFFFFF; }
   body { font-family: Corbel, "Segoe UI", Candara, sans-serif; font-weight: normal; color: #160694; overflow-x: hidden; }
 
@@ -181,10 +182,11 @@
         <a class="badge" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank"><img src="googleplay-badge.png" alt="Get it on Google Play"></a>
       </div>
       <p class="note pwa">Don't have a phone or tablet? <a href="https://ntfy.sh/app" target="_blank">Use ntfy in your browser</a></p>
-      <p class="note">Open ntfy, tap <b>+</b> and subscribe to this topic:</p>
+      <p class="note">Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):</p>
       <div class="row topicRow">
-        <input id="topic" class="topic" readonly value="" placeholder="Enter your BreezeCheck ID above first">
+        <input id="topic" class="topic" readonly value="...">
         <button onclick="copyTopic()" id="copyBtn">Copy</button>
+        <button onclick="subscribeTopic()" id="subBtn" hidden>Subscribe</button>
       </div>
     </div>
     <div class="corner">
@@ -308,6 +310,7 @@ function startLink() {
   }
   base = "breezecheck/" + deviceId;
   document.getElementById("topic").value = "breezecheck-" + deviceId;   // ntfy topic = breezecheck-<ID>
+  showSubscribe();
   // Show the steps (and their animation) straight away, even before BreezeCheck answers
   if (!state) {
     state = { ac: null, item: "", ntfyDone: false, devices: "", topic: "breezecheck-" + deviceId,
@@ -423,7 +426,7 @@ function render() {
   }
 
   const topicBox = document.getElementById("topic");
-  if (topicBox.value !== state.topic) topicBox.value = state.topic;
+  if (state.topic && topicBox.value !== state.topic) topicBox.value = state.topic;
 
   // ESP32 restarted (settings reset): clear the inputs again
   if (filledInputs && state.ac === null && state.item === "" && !typing()) {
@@ -507,6 +510,21 @@ function closeDevices() { document.getElementById("devModal").hidden = true; }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDevices(); });
 
 // ---- Box 2: ntfy ----
+// One-tap subscribe: Android app link, or the ntfy web app on computers.
+// iPhone/iPad have no such link, so they keep the Copy button.
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(navigator.userAgent);
+function subscribeTopic() {
+  if (!deviceId) return;
+  const topic = "breezecheck-" + deviceId;
+  window.open(isAndroid ? "ntfy://ntfy.sh/" + topic : "https://ntfy.sh/" + topic, "_blank");
+}
+function showSubscribe() {
+  const can = !!deviceId && !isIOS;
+  document.getElementById("subBtn").hidden = !can;
+  document.getElementById("copyBtn").hidden = can;
+}
+
 function copyTopic() {
   const t = document.getElementById("topic");
   t.select(); t.setSelectionRange(0, 99);
