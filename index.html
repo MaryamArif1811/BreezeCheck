@@ -112,6 +112,9 @@
   #wifiBody label.check input { width: auto; margin: 0; }
   .modalBox { min-height: 300px; animation: pop .5s ease-out; }
   .modalBox .body { padding-bottom: 150px; }
+  .btnRow { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .nameRow { display: flex; gap: 10px; align-items: center; }
+  .nameRow input { flex: 1; min-width: 0; height: 38px; padding: 0 16px; }
   .whiteBtn, #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
 
   /* Bar that points to the current step when it's scrolled out of view */
@@ -180,7 +183,10 @@
     </div>
     <div class="corner">
       <svg viewBox="0 0 64 64"><rect x="20" y="10" width="24" height="44" rx="5"/><line x1="29" y1="48" x2="35" y2="48"/><path d="M6 22a16 16 0 0 1 0 20"/><path d="M12 26a9 9 0 0 1 0 12"/><path d="M58 22a16 16 0 0 0 0 20"/><path d="M52 26a9 9 0 0 0 0 12"/></svg>
-      <button id="addBtn" onclick="searchDevices()">Add a device</button>
+      <div class="btnRow">
+        <button id="findBtn" class="whiteBtn" onclick="askDeviceName()" hidden>? Can't find your device</button>
+        <button id="addBtn" onclick="searchDevices()">Add a device</button>
+      </div>
     </div>
   </section>
 
@@ -627,6 +633,7 @@ function render() {
 // "Add a device": uses the browser's own Bluetooth device pop-up where available
 // (Chrome / Edge). Elsewhere (iPhone, iPad, Firefox) it falls back to our pop-up.
 async function searchDevices() {
+  document.getElementById("findBtn").hidden = false;
   if (navigator.bluetooth && navigator.bluetooth.requestDevice) {
     let dev;
     try {
@@ -635,12 +642,32 @@ async function searchDevices() {
       if (e.name === "NotFoundError") return;           // pop-up closed without choosing
       return searchDevicesOnPage();                     // Bluetooth off / blocked: use our pop-up
     }
-    const name = (dev && dev.name) ? dev.name : "Bluetooth device";
-    try { await post({ addDevice: name }); lastDevices = null; render(); }
-    catch (e) { setText("conn", e.message); document.getElementById("conn").className = "off"; }
-    return;
+    if (dev && dev.name) return addNamedDevice(dev.name);
+    return askDeviceName();          // no name from Bluetooth: ask for one
   }
   return searchDevicesOnPage();
+}
+
+async function addNamedDevice(name) {
+  try { await post({ addDevice: name }); closeDevices(); lastDevices = null; render(); }
+  catch (e) {
+    const m = document.getElementById("devMsg");
+    if (m && !document.getElementById("devModal").hidden) m.textContent = e.message;
+    else { setText("conn", e.message); document.getElementById("conn").className = "off"; }
+  }
+}
+
+// "Can't find your device?" or a device with no name: type the name yourself
+function askDeviceName() {
+  document.getElementById("devModal").hidden = false;
+  document.getElementById("devList").innerHTML = '<div class="title">Name your device</div>' +
+    '<p class="note">Type the name of the device where you\'ll get notifications.</p>' +
+    '<div class="nameRow"><input id="devName" maxlength="40" placeholder="e.g. Maryam\'s iPad"><button id="devNameBtn">Add</button></div>' +
+    '<p class="note" id="devMsg"></p>';
+  const go = () => { const v = document.getElementById("devName").value.trim(); if (v) addNamedDevice(v); };
+  document.getElementById("devNameBtn").onclick = go;
+  document.getElementById("devName").onkeydown = e => { if (e.key === "Enter") go(); };
+  document.getElementById("devName").focus();
 }
 
 async function searchDevicesOnPage() {
