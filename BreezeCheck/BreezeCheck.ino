@@ -72,7 +72,7 @@ const int GPS_TX_PIN   = 17;  // D17 -> GPS RX
 // If the website shows "Open" when the window is closed, change HIGH to LOW.
 const int REED_OPEN_LEVEL = HIGH;
 
-const float         MIN_DIFFERENCE   = 3.0;                  // °C warmer than AC = "hot"
+const float         MIN_DIFFERENCE   = 2.0;                  // °C warmer than AC = "hot"
 const unsigned long TEMP_INTERVAL_MS = 2500;                 // read DHT11 every 2.5 s
 const unsigned long REMIND_EVERY_MS  = 10UL * 60UL * 1000UL; // repeat alert every 10 min
 const double        GPS_MOVE_METERS  = 15.0;                 // update location if moved > 15 m
