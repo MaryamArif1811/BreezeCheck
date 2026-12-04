@@ -281,6 +281,12 @@ function startLink() {
   }
   base = "breezecheck/" + deviceId;
   document.getElementById("topic").value = "breezecheck-" + deviceId;   // ntfy topic = breezecheck-<ID>
+  // Show the steps (and their animation) straight away, even before BreezeCheck answers
+  if (!state) {
+    state = { ac: null, item: "", ntfyDone: false, devices: "", topic: "breezecheck-" + deviceId,
+              room: null, humidity: null, open: false, hot: false, alert: false, gps: "", sats: 0, acOn: true };
+    render();
+  }
   client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt", { clientId: "bcweb-" + sessionId, reconnectPeriod: 3000 });
   client.on("connect", () => {
     client.subscribe([base + "/status", base + "/online", base + "/hello"]);
