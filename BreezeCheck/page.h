@@ -23,16 +23,16 @@ const char WIFI_PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   .emoji { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-weight: normal; }
   main { display: flex; justify-content: center; padding: 40px 16px 60px; }
   .box { --c: #160694; width: min(560px, 92vw); min-height: 440px; background: #FFFFFF; color: var(--c);
-         border: 8px solid var(--c); border-radius: 50px; overflow: hidden; display: flex; flex-direction: column;
+         border: 4px solid var(--c); border-radius: 50px; overflow: hidden; display: flex; flex-direction: column;
          transition: background .4s, color .4s, border-color .4s; }
   .box.done { --c: #36731f; background: #d7faca; }
   .box.bad  { --c: #c00000; }
-  .label { padding: 14px 34px 10px; font-size: 1.15rem; border-bottom: 8px solid var(--c); }
+  .label { padding: 14px 34px 10px; font-size: 1.15rem; border-bottom: 4px solid var(--c); }
   .body { padding: 18px 34px 10px; font-size: 1.15rem; line-height: 1.45; }
   .title { font-size: 1.45rem; margin-bottom: 10px; }
   .note { font-size: 1rem; opacity: .85; margin: 0 0 12px; }
   .corner { margin-top: auto; margin-left: auto; padding: 0 28px 22px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-  .corner svg { width: 72px; height: 72px; fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .corner svg { width: 72px; height: 72px; fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   button { font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.05rem; background: #160694; color: #FFFFFF; border: none;
            border-radius: 50px; padding: 9px 22px; cursor: pointer; }
   .done button { background: #36731f; }
@@ -51,6 +51,16 @@ const char WIFI_PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   a { color: inherit; }
   label.check { display: flex; align-items: center; gap: 8px; font-size: 1rem; margin-bottom: 10px; cursor: pointer; }
   label.check input { width: auto; margin: 0; }
+  .white { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
+  .row { display: flex; gap: 10px; justify-content: flex-end; }
+  /* WiFi pop-up (same style as the website's "Add a device" pop-up) */
+  .modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px;
+           background: rgba(255, 255, 255, .35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .modal[hidden] { display: none; }
+  .modal .box { min-height: 300px; max-height: 92vh; animation: pop .5s ease-out; }
+  .modal .body { overflow-y: auto; }
+  .modal .row { padding: 0 28px 22px; }
+  @keyframes pop { 0% { transform: scale(.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 </style>
 </head>
 <body>
@@ -59,7 +69,20 @@ const char WIFI_PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   <section class="box" id="box">
     <div class="label">WiFi setup</div>
     <div class="body" id="content">
-      <div class="title">Choose a WiFi</div>
+      <div class="title">Connect BreezeCheck to WiFi</div>
+      <p class="note">Click <b>Choose WiFi</b> to see the WiFi networks around BreezeCheck.</p>
+    </div>
+    <div class="corner">
+      <svg viewBox="0 0 64 64"><path d="M8 26a34 34 0 0 1 48 0"/><path d="M16 34a22 22 0 0 1 32 0"/><path d="M24 42a10 10 0 0 1 16 0"/><circle cx="32" cy="50" r="3"/></svg>
+      <button id="open" onclick="openWifi()">Choose WiFi</button>
+    </div>
+  </section>
+</main>
+
+<div id="wifiModal" class="modal" hidden>
+  <section class="box" id="mbox">
+    <div class="label">Choose a WiFi</div>
+    <div class="body">
       <p class="note">Pick the WiFi your laptop normally uses, then type its password.</p>
       <div id="list"></div>
       <div id="form" style="display:none">
@@ -70,13 +93,23 @@ const char WIFI_PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
       </div>
       <p class="note" id="msg"></p>
     </div>
-    <div class="corner">
-      <svg viewBox="0 0 64 64"><path d="M8 26a34 34 0 0 1 48 0"/><path d="M16 34a22 22 0 0 1 32 0"/><path d="M24 42a10 10 0 0 1 16 0"/><circle cx="32" cy="50" r="3"/></svg>
+    <div class="row">
+      <button class="white" id="cancel" onclick="closeWifi()">Cancel</button>
       <button id="btn" onclick="connect()" disabled>Connect</button>
     </div>
   </section>
-</main>
+</div>
 <script>
+function openWifi() {
+  document.getElementById("wifiModal").hidden = false;
+  document.getElementById("form").style.display = "none";
+  document.getElementById("msg").textContent = "";
+  document.getElementById("mbox").className = "box";
+  document.getElementById("btn").disabled = true;
+  scan();
+}
+function closeWifi() { document.getElementById("wifiModal").hidden = true; }
+
 function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
@@ -126,7 +159,7 @@ async function connect() {
   const needUser = document.getElementById("needUser").checked;
   const user = needUser ? document.getElementById("user").value.trim() : "";
   const pass = document.getElementById("pass").value;
-  const msg = document.getElementById("msg"), btn = document.getElementById("btn"), box = document.getElementById("box");
+  const msg = document.getElementById("msg"), btn = document.getElementById("btn"), box = document.getElementById("mbox");
   if (!ssid) { msg.textContent = "Type the WiFi name."; return; }
   if (needUser && !user) { msg.textContent = "Type your username."; return; }
   box.className = "box";
@@ -156,9 +189,10 @@ async function connect() {
 // Connected: BreezeCheck-Setup switches off, the laptop goes back to its
 // normal WiFi, and this page opens BreezeCheck as soon as it can reach it.
 function success(st) {
+  closeWifi();
   const box = document.getElementById("box");
   box.className = "box done";
-  document.getElementById("btn").style.display = "none";
+  document.getElementById("open").style.display = "none";
   const url = st.url;
   document.getElementById("content").innerHTML =
     '<div class="title">Connected to ' + esc(st.ssid) + '!</div>' +
@@ -181,7 +215,7 @@ function success(st) {
   setTimeout(tryOpen, 3000);
 }
 
-scan();
+openWifi();
 </script>
 </body>
 </html>

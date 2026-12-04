@@ -115,11 +115,10 @@
   .whiteBtn, #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
 
   /* Bar that points to the current step when it's scrolled out of view */
-  #jump { position: fixed; left: 0; right: 0; z-index: 50; display: flex; justify-content: center;
-          padding: 10px 16px; background: rgba(255, 255, 255, .35);
+  #jump { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; justify-content: center;
+          padding: 10px 16px; background: rgba(120, 120, 130, .35);
           backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
           opacity: 0; pointer-events: none; transition: opacity .3s; }
-  #jump.top { top: 0; } #jump.bottom { bottom: 0; }
   #jump.show { opacity: 1; pointer-events: auto; }
   #jump button { background: #FFFFFF; color: #160694; border: 3px solid #160694; white-space: nowrap; }
   footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
@@ -557,8 +556,6 @@ function updateJump() {
   const below = r.top > window.innerHeight - 40;   // step is further down the page
   const above = r.bottom < 40;                     // step is further up the page
   if (!below && !above) { bar.classList.remove("show"); return; }
-  bar.classList.toggle("bottom", below);
-  bar.classList.toggle("top", above);
   setText("jumpBtn", (below ? "↓ " : "↑ ") + stepNames[current]);
   bar.classList.add("show");
 }
