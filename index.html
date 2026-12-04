@@ -162,7 +162,7 @@
     <div class="body">
       <div class="title">Add a device</div>
       <div id="b1content">
-        <p class="note">Open this website on the device where you'll get notifications, then tap Add a device.</p>
+        <p class="note">Turn on Bluetooth on the device where you'll get notifications, then tap Add a device and pick it from the list.</p>
       </div>
     </div>
     <div class="corner">
@@ -452,7 +452,26 @@ function render() {
 }
 
 // ---- Box 1: Add a device ----
+// "Add a device": uses the browser's own Bluetooth device pop-up where available
+// (Chrome / Edge). Elsewhere (iPhone, iPad, Firefox) it falls back to our pop-up.
 async function searchDevices() {
+  if (navigator.bluetooth && navigator.bluetooth.requestDevice) {
+    let dev;
+    try {
+      dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
+    } catch (e) {
+      if (e.name === "NotFoundError") return;           // pop-up closed without choosing
+      return searchDevicesOnPage();                     // Bluetooth off / blocked: use our pop-up
+    }
+    const name = (dev && dev.name) ? dev.name : "Bluetooth device";
+    try { await post({ addDevice: name }); lastDevices = null; render(); }
+    catch (e) { setText("conn", e.message); document.getElementById("conn").className = "off"; }
+    return;
+  }
+  return searchDevicesOnPage();
+}
+
+async function searchDevicesOnPage() {
   const modal = document.getElementById("devModal");
   const c = document.getElementById("devList");
   modal.hidden = false;
