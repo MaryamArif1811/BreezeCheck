@@ -123,6 +123,7 @@ int           connectState     = 0;     // 0 idle, 1 connecting, 2 connected, 3 
 unsigned long connectStartedAt = 0;
 bool          setupMode        = false; // the BreezeCheck-Setup WiFi is on
 bool          disconnectAsked  = false; // the website pressed Disconnect
+String        serialLine;               // command coming from the website over USB
 unsigned long setupCloseAt     = 0;     // when to switch BreezeCheck-Setup off
 
 // ======================================================================
@@ -341,6 +342,75 @@ void manageMqtt() {
 //  WiFi
 // ======================================================================
 
+// ---- WiFi setup from the website over the USB cable ----
+//  The website ("Connect ESP32 to WiFi" button) sends lines like these over USB.
+//  Text values are sent as hex so any WiFi name or password works.
+//    BC:HELLO                         -> BC:HI:<1 if on WiFi>:<ID>:<WiFi name hex>
+//    BC:SCAN                          -> BC:NET:<name hex>:<signal>:<open 1/0>:<username 1/0> ... BC:SCANDONE
+//    BC:CONNECT:<name>:<user>:<pass>  -> BC:CONNECTING, then BC:OK:<ID>:<name hex> or BC:FAIL
+
+String toHex(const String& s) {
+  const char* h = "0123456789abcdef";
+  String out;
+  for (size_t i = 0; i < s.length(); i++) {
+    uint8_t c = (uint8_t)s[i];
+    out += h[c >> 4];
+    out += h[c & 15];
+  }
+  return out;
+}
+
+String fromHex(const String& h) {
+  String out;
+  for (size_t i = 0; i + 1 < h.length(); i += 2) {
+    char buf[3] = { h[i], h[i + 1], 0 };
+    out += (char)strtol(buf, nullptr, 16);
+  }
+  return out;
+}
+
+void startConnecting(const String& ssid, const String& user, const String& pass);
+
+void handleSerialCommand(const String& line) {
+  if (line == "BC:HELLO") {
+    bool on = WiFi.status() == WL_CONNECTED;
+    Serial.println("BC:HI:" + String(on ? 1 : 0) + ":" + deviceId + ":" + (on ? toHex(WiFi.SSID()) : String("")));
+  } else if (line == "BC:SCAN") {
+    int n = WiFi.scanNetworks();
+    for (int i = 0; i < n; i++) {
+      String s = WiFi.SSID(i);
+      if (s.length() == 0) continue;
+      wifi_auth_mode_t a = WiFi.encryptionType(i);
+      Serial.println("BC:NET:" + toHex(s) + ":" + String(WiFi.RSSI(i)) + ":" +
+                     String(a == WIFI_AUTH_OPEN ? 1 : 0) + ":" +
+                     String(a == WIFI_AUTH_WPA2_ENTERPRISE ? 1 : 0));
+    }
+    WiFi.scanDelete();
+    Serial.println("BC:SCANDONE");
+  } else if (line.startsWith("BC:CONNECT:")) {
+    String rest = line.substring(11);
+    int a = rest.indexOf(':');
+    int b = rest.indexOf(':', a + 1);
+    if (a < 0 || b < 0) { Serial.println("BC:FAIL"); return; }
+    Serial.println("BC:CONNECTING");
+    startConnecting(fromHex(rest.substring(0, a)), fromHex(rest.substring(a + 1, b)),
+                    fromHex(rest.substring(b + 1)));
+  }
+}
+
+void readSerial() {
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n' || c == '\r') {
+      serialLine.trim();
+      if (serialLine.startsWith("BC:")) handleSerialCommand(serialLine);
+      serialLine = "";
+    } else if (serialLine.length() < 400) {
+      serialLine += c;
+    }
+  }
+}
+
 // Joins a WiFi. With a username it uses the school/office kind (WPA2-Enterprise, PEAP).
 void beginWifi(const String& ssid, const String& user, const String& pass) {
   WiFi.disconnect();
@@ -456,6 +526,7 @@ void manageWifi() {
   if (WiFi.status() == WL_CONNECTED && WiFi.SSID() == pendingSsid) {
     connectState = 2;
     if (setupMode) setupCloseAt = millis() + 10000UL;
+    Serial.println("BC:OK:" + deviceId + ":" + toHex(pendingSsid));
     Serial.println("Connected to " + pendingSsid + "! BreezeCheck website:");
     Serial.println("   " + websiteLink());
     if (ntfyDone)
@@ -464,6 +535,7 @@ void manageWifi() {
   } else if (millis() - connectStartedAt > (pendingUser.length() ? 35000UL : 20000UL)) {
     connectState = 3;
     WiFi.disconnect();
+    Serial.println("BC:FAIL");
     Serial.println("Could not connect to " + pendingSsid + " (wrong username/password?)");
   }
 }
@@ -537,9 +609,11 @@ void setup() {
   server.begin();
 
   readTemperature();
+  Serial.println("BC:READY");
 }
 
 void loop() {
+  readSerial();
   server.handleClient();
   readReedSwitch();
   readGps();

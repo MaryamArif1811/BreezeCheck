@@ -102,9 +102,17 @@
   .modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px;
            background: rgba(255, 255, 255, .35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   .modal[hidden] { display: none; }
+  #wifiBody .net { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 3px solid var(--c); border-radius: 50px; padding: 8px 18px; margin-bottom: 8px; cursor: pointer; }
+  #wifiBody .net.sel { background: #160694; color: #FFFFFF; }
+  #wifiBody .net small { font-size: .9rem; white-space: nowrap; }
+  #wifiBody .net span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #wifiList { max-height: 220px; overflow-y: auto; margin-bottom: 10px; }
+  #wifiBody input { margin-bottom: 10px; }
+  #wifiBody label.check { display: flex; align-items: center; gap: 8px; font-size: 1rem; margin-bottom: 10px; cursor: pointer; }
+  #wifiBody label.check input { width: auto; margin: 0; }
   .modalBox { min-height: 300px; animation: pop .5s ease-out; }
   .modalBox .body { padding-bottom: 150px; }
-  #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
+  .whiteBtn, #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
 
   /* Bar that points to the current step when it's scrolled out of view */
   #jump { position: fixed; left: 0; right: 0; z-index: 50; display: flex; justify-content: center;
@@ -125,6 +133,8 @@
     #idBox .body { padding-bottom: 6px; }
     #idBox .idRow { position: static; margin-top: 6px; }
   }
+  .usbBtn { margin-left: 4px; }
+  #idBox .body { padding-bottom: 82px; }
   #discBtn { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
   #conn { width: min(560px, 92vw); text-align: center; font-size: 1rem; margin: -12px 0 -14px; }
   #conn.off { color: #c00000; }
@@ -149,6 +159,8 @@
     <div class="body">
       <div class="title">Enter your BreezeCheck ID</div>
       <p class="note">It's the part after ?id= in the link from the BreezeCheck-Setup "Connected" screen, and it's shown in Arduino's Serial Monitor. It looks like a1b2c3d4e5f6.</p>
+      <p class="note" id="usbLine">New setup? Plug the ESP32 into this computer and
+        <button id="usbBtn" class="usbBtn" onclick="usbSetup()">Connect ESP32 to WiFi</button></p>
       <div class="idRow"><input id="idInput" placeholder="BreezeCheck ID" autocapitalize="none"></div>
     </div>
     <div class="corner">
@@ -231,6 +243,19 @@
 
 </main>
 
+<!-- "Connect ESP32 to WiFi" pop-up (USB cable) -->
+<div id="wifiModal" class="modal" hidden>
+  <section class="box modalBox" role="dialog" aria-modal="true" aria-label="Connect ESP32 to WiFi">
+    <div class="label">Connect ESP32 to WiFi</div>
+    <div class="body" id="wifiBody"></div>
+    <div class="corner">
+      <svg viewBox="0 0 64 64"><path d="M8 26a34 34 0 0 1 48 0"/><path d="M16 34a22 22 0 0 1 32 0"/><path d="M24 42a10 10 0 0 1 16 0"/><circle cx="32" cy="50" r="3"/></svg>
+      <button id="wifiGo" hidden>Connect</button>
+      <button id="wifiCancel" class="whiteBtn" onclick="closeWifi()">Cancel</button>
+    </div>
+  </section>
+</div>
+
 <!-- "Add a device" pop-up -->
 <div id="devModal" class="modal" hidden onclick="if (event.target === this) closeDevices()">
   <section class="box modalBox" role="dialog" aria-modal="true" aria-label="Add a device">
@@ -288,6 +313,148 @@ function useId() {
   startLink();
 }
 
+// ---------------------------------------------------------------
+//  "Connect ESP32 to WiFi": talks to the ESP32 through the USB cable
+//  (the browser's own pop-up picks the port; Chrome / Edge only)
+// ---------------------------------------------------------------
+let sPort = null, sWriter = null, sReader = null, sBuf = "", sWaiters = [], sNets = [], sStop = false;
+const enc = new TextEncoder();
+function toHex(str) { return Array.from(enc.encode(str)).map(b => b.toString(16).padStart(2, "0")).join(""); }
+function fromHex(hex) { return new TextDecoder().decode(new Uint8Array((hex.match(/../g) || []).map(h => parseInt(h, 16)))); }
+function escHtml(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+async function sSend(line) { await sWriter.write(enc.encode(line + "\n")); }
+function sWait(test, ms) {
+  return new Promise(res => {
+    const w = { test, res }; sWaiters.push(w);
+    setTimeout(() => { const i = sWaiters.indexOf(w); if (i >= 0) { sWaiters.splice(i, 1); res(null); } }, ms);
+  });
+}
+function sLine(line) {
+  line = line.trim();
+  if (!line.startsWith("BC:")) return;
+  for (const w of [...sWaiters]) if (w.test(line)) { sWaiters.splice(sWaiters.indexOf(w), 1); w.res(line); }
+  if (line.startsWith("BC:NET:")) { const p = line.split(":"); sNets.push({ ssid: fromHex(p[2]), rssi: +p[3], open: p[4] === "1", enterprise: p[5] === "1" }); }
+}
+async function sReadLoop() {
+  const dec = new TextDecoder();
+  try {
+    while (!sStop) {
+      const { value, done } = await sReader.read();
+      if (done) break;
+      sBuf += dec.decode(value, { stream: true });
+      let i; while ((i = sBuf.indexOf("\n")) >= 0) { sLine(sBuf.slice(0, i)); sBuf = sBuf.slice(i + 1); }
+    }
+  } catch (e) {}
+}
+async function sClose() {
+  sStop = true;
+  try { await sReader.cancel(); } catch (e) {}
+  try { sReader.releaseLock(); } catch (e) {}
+  try { sWriter.releaseLock(); } catch (e) {}
+  try { await sPort.close(); } catch (e) {}
+  sPort = null;
+}
+function wifiShow(html, goText, goFn) {
+  document.getElementById("wifiModal").hidden = false;
+  document.getElementById("wifiCancel").textContent = "Cancel";
+  document.getElementById("wifiBody").innerHTML = html;
+  const go = document.getElementById("wifiGo");
+  go.hidden = !goText; go.disabled = false;
+  if (goText) { go.textContent = goText; go.onclick = goFn; }
+}
+async function closeWifi() { document.getElementById("wifiModal").hidden = true; if (sPort) await sClose(); }
+
+async function usbSetup() {
+  try {
+    sPort = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1a86 }, { usbVendorId: 0x10c4 }] });
+  } catch (e) { return; }                                   // pop-up closed without choosing
+  try {
+    await sPort.open({ baudRate: 115200 });
+    try { await sPort.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) {}
+    sWriter = sPort.writable.getWriter(); sReader = sPort.readable.getReader(); sStop = false; sBuf = "";
+    sReadLoop();
+  } catch (e) {
+    wifiShow('<div class="title">Couldn\'t open the USB port</div><p class="note">Close Arduino\'s Serial Monitor (it uses the same port), then try again.</p>');
+    sPort = null; return;
+  }
+  wifiShow('<div class="title">Talking to BreezeCheck</div><p class="searching"><span class="spinner"></span><span>Connecting...</span></p>');
+  let hi = null;
+  for (let i = 0; i < 15 && !hi && sPort; i++) { await sSend("BC:HELLO"); hi = await sWait(l => l.startsWith("BC:HI:"), 1000); }
+  if (!hi) { wifiShow('<div class="title">BreezeCheck isn\'t answering</div><p class="note">Check the BreezeCheck code is uploaded and you picked USB-SERIAL CH340. Press EN on the ESP32 and try again.</p>'); await sClose(); return; }
+  const p = hi.split(":");
+  if (p[2] === "1") return usbDone(p[3], fromHex(p[4] || ""));   // already on WiFi
+  usbScan();
+}
+
+async function usbScan() {
+  wifiShow('<div class="title">Choose a WiFi</div><p class="note">Pick the WiFi BreezeCheck should use.</p>' +
+    '<div id="wifiList"><p class="searching"><span class="spinner"></span><span>Searching for WiFi networks...</span></p></div>' +
+    '<div id="wifiForm" hidden><input id="wSsid" placeholder="WiFi name">' +
+    '<label class="check" id="wNeedRow"><input type="checkbox" id="wNeed">This WiFi needs a username</label>' +
+    '<input id="wUser" placeholder="Username (e.g. your school login)" hidden>' +
+    '<input id="wPass" type="password" placeholder="WiFi password"></div><p class="note" id="wMsg"></p>',
+    "Connect", usbJoin);
+  document.getElementById("wifiGo").disabled = true;
+  sNets = [];
+  await sSend("BC:SCAN");
+  await sWait(l => l === "BC:SCANDONE", 15000);
+  sNets.sort((a, b) => b.rssi - a.rssi);
+  const list = document.getElementById("wifiList"); if (!list) return;
+  list.innerHTML = "";
+  const seen = new Set();
+  const row = (label, info, fn) => {
+    const r = document.createElement("div"); r.className = "net";
+    const a = document.createElement("span"); a.textContent = label; r.appendChild(a);
+    if (info) { const b = document.createElement("small"); b.textContent = info; r.appendChild(b); }
+    r.onclick = () => fn(r); list.appendChild(r);
+  };
+  sNets.forEach(n => { if (seen.has(n.ssid)) return; seen.add(n.ssid);
+    row(n.ssid, (n.rssi > -55 ? "Strong" : n.rssi > -70 ? "Good" : "Weak") + (n.open ? " · open" : n.enterprise ? " · username 🔒" : " · 🔒"), r => usbPick(r, n)); });
+  row("Other / hidden network...", "", r => usbPick(r, { ssid: "", open: false, enterprise: false }));
+  row("↻ Search again", "", () => usbScan());
+  document.getElementById("wNeed").onchange = () => { document.getElementById("wUser").hidden = !document.getElementById("wNeed").checked; };
+}
+function usbPick(r, n) {
+  document.querySelectorAll("#wifiList .net").forEach(x => x.classList.remove("sel")); r.classList.add("sel");
+  document.getElementById("wifiForm").hidden = false;
+  const s = document.getElementById("wSsid"); s.value = n.ssid; s.hidden = !!n.ssid;
+  document.getElementById("wNeedRow").hidden = !!n.ssid;
+  document.getElementById("wNeed").checked = !!n.enterprise;
+  document.getElementById("wUser").hidden = !n.enterprise; document.getElementById("wUser").value = "";
+  document.getElementById("wPass").hidden = n.open; document.getElementById("wPass").value = "";
+  document.getElementById("wifiGo").disabled = false;
+  (n.ssid ? (n.enterprise ? document.getElementById("wUser") : document.getElementById("wPass")) : s).focus();
+}
+async function usbJoin() {
+  const ssid = document.getElementById("wSsid").value.trim();
+  const need = document.getElementById("wNeed").checked;
+  const user = need ? document.getElementById("wUser").value.trim() : "";
+  const pass = document.getElementById("wPass").value;
+  const msg = document.getElementById("wMsg"), go = document.getElementById("wifiGo");
+  if (!ssid) { msg.textContent = "Type the WiFi name."; return; }
+  if (need && !user) { msg.textContent = "Type your username."; return; }
+  go.disabled = true;
+  msg.innerHTML = '<span class="searching"><span class="spinner"></span><span>Connecting to ' + escHtml(ssid) + '...</span></span>';
+  await sSend("BC:CONNECT:" + toHex(ssid) + ":" + toHex(user) + ":" + toHex(pass));
+  const r = await sWait(l => l.startsWith("BC:OK:") || l === "BC:FAIL", user ? 45000 : 30000);
+  if (r && r.startsWith("BC:OK:")) { const p = r.split(":"); return usbDone(p[2], fromHex(p[3] || "")); }
+  msg.textContent = "Couldn't connect to " + ssid + ". Check the " + (user ? "username and " : "") + "password and try again.";
+  go.disabled = false;
+}
+async function usbDone(id, ssid) {
+  await sClose();
+  wifiShow('<div class="title">Connected' + (ssid ? " to " + escHtml(ssid) : "") + '!</div><p>BreezeCheck is on the WiFi.</p><p class="note">Keep it plugged in: if it loses power (even when moving it to another USB charger), it forgets the WiFi and needs connecting again.</p>');
+  document.getElementById("wifiCancel").textContent = "Close";
+  setTimeout(() => {
+    if (deviceId !== id) {
+      deviceId = id;
+      history.replaceState(null, "", location.pathname + "?id=" + encodeURIComponent(id));
+      document.getElementById("idBox").hidden = true;
+      startLink();
+    }
+  }, 1500);
+}
+
 function liveLink() { return "live.html?id=" + encodeURIComponent(deviceId); }
 
 // Disconnect: BreezeCheck leaves the WiFi and resets; then show the "disconnected" page
@@ -298,6 +465,8 @@ async function disconnect() {
   try { if (client) client.end(true); } catch (e) {}
   location.href = "disconnected.html";
 }
+
+if (!("serial" in navigator)) document.getElementById("usbLine").hidden = true;
 
 function startLink() {
   document.getElementById("discBtn").hidden = !deviceId;
