@@ -122,6 +122,7 @@ String        pendingSsid, pendingPass, pendingUser;
 int           connectState     = 0;     // 0 idle, 1 connecting, 2 connected, 3 failed
 unsigned long connectStartedAt = 0;
 bool          setupMode        = false; // the BreezeCheck-Setup WiFi is on
+bool          disconnectAsked  = false; // the website pressed Disconnect
 unsigned long setupCloseAt     = 0;     // when to switch BreezeCheck-Setup off
 
 // ======================================================================
@@ -293,6 +294,8 @@ void applySetting(const String& key, const String& value) {
   } else if (key == "acOn") {
     acOn = (value == "1");
     checkAlert();
+  } else if (key == "disconnect") {
+    disconnectAsked = (value == "1");   // handled in loop()
   } else if (key == "ntfy") {
     ntfyDone = (value == "1");
   } else if (key == "addDevice") {
@@ -469,6 +472,23 @@ void manageWifi() {
 //  Setup & loop
 // ======================================================================
 
+// Website pressed "Disconnect": leave the WiFi, forget everything, and turn the
+// BreezeCheck-Setup WiFi back on so it can be connected again.
+void disconnectSession() {
+  disconnectAsked = false;
+  Serial.println("Disconnected from the website - resetting.");
+  if (mqtt.connected()) {
+    mqtt.publish((mqttBase + "/online").c_str(), "0", true);
+    mqtt.publish((mqttBase + "/status").c_str(), "", true);   // clear the last readings
+    mqtt.disconnect();
+  }
+  AC_temperature = NAN; Item_name = ""; ntfyDone = false; addedDevices = ""; acOn = true;
+  alertActive = false; connectState = 0; pendingSsid = ""; pendingPass = ""; pendingUser = "";
+  WiFi.disconnect();
+  delay(200);
+  startSetupMode();
+}
+
 void setup() {
   Serial.begin(115200);
   delay(300);
@@ -525,6 +545,7 @@ void loop() {
   readGps();
   manageWifi();
   manageMqtt();
+  if (disconnectAsked) disconnectSession();
 
   if (millis() - lastTempRead >= TEMP_INTERVAL_MS) {
     lastTempRead = millis();

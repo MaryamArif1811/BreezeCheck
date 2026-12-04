@@ -201,11 +201,16 @@ async function toggleAc() {
   b.disabled = false;
 }
 
-// Forget this BreezeCheck on this device (asks for the ID again)
-function disconnect() {
+// Disconnect: BreezeCheck leaves the WiFi and resets; then show the "disconnected" page
+async function disconnect() {
+  if (!confirm("Disconnect BreezeCheck?\n\nIt will leave the WiFi and stop watching until you connect it to the WiFi again.")) return;
+  leaving = true;
+  try { await post({ disconnect: "1" }); } catch (e) {}
   try { if (client) client.end(true); } catch (e) {}
-  location.href = location.pathname;   // same page, without ?id=
+  location.href = "disconnected.html";
 }
+
+let leaving = false;
 
 function startLink() {
   document.getElementById("discBtn").hidden = !deviceId;

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BreezeCheck - Disconnected</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #FFFFFF; }
+  body { font-family: Corbel, "Segoe UI", Candara, sans-serif; font-weight: normal; color: #160694; overflow-x: hidden; }
+
+  header {
+    width: 100%; background: #160694; height: 96px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  header h1 {
+    margin: 0; color: #FFFFFF; font-family: Corbel, "Segoe UI", sans-serif;
+    font-weight: bold; font-size: 2.6rem; letter-spacing: .5px;
+  }
+  .emoji { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-weight: normal; }
+
+  main { display: flex; flex-direction: column; align-items: center; gap: 34px; padding: 40px 16px 60px; }
+
+  /* The step boxes */
+  .box {
+    --c: #160694;
+    position: relative; width: min(560px, 92vw);
+    background: #FFFFFF; color: var(--c);
+    border: 4px solid var(--c); border-radius: 50px;
+    overflow: hidden; transform-origin: center;
+    transition: background .4s, color .4s, border-color .4s;
+  }
+  .box.done { --c: #36731f; background: #d7faca; }
+  .label { padding: 14px 34px 10px; font-size: 1.15rem; border-bottom: 4px solid var(--c); transition: border-color .4s; }
+  .body { padding: 18px 34px 34px; padding-right: 145px; font-size: 1.2rem; line-height: 1.45; }
+  .body p { margin: 0 0 12px; }
+  .title { font-size: 1.45rem; margin-bottom: 10px; }
+  .note { font-size: 1rem; opacity: .85; }
+
+  /* Bottom-right corner: icon, with the button below it */
+  .corner { position: absolute; right: 28px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  /* Phones: icon + button sit below the text, still in the bottom-right corner */
+  @media (max-width: 600px) {
+    .label { padding: 12px 26px 8px; }
+    .body { padding: 14px 26px 6px; }
+    .box { display: flex; flex-direction: column; }
+    .corner { position: static; padding: 0 26px 22px; margin-left: auto; margin-top: auto; width: fit-content; }
+  }
+  .corner svg { width: 112px; height: 112px; fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke .4s; }
+
+  button, .btn {
+    font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.05rem;
+    background: #160694; color: #FFFFFF; border: none; border-radius: 50px;
+    padding: 9px 22px; cursor: pointer; text-decoration: none; display: inline-block;
+  }
+  .done button, .done .btn { background: #36731f; }
+  button:disabled { opacity: .5; cursor: default; }
+
+  .stores { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 12px; }
+  .box .stores a { border: 3px solid var(--c); color: var(--c); background: transparent; padding: 6px 16px; }
+
+  input {
+    font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.15rem; color: var(--c);
+    border: 3px solid var(--c); border-radius: 50px; padding: 8px 16px; background: #FFFFFF;
+    outline: none; width: 100%;
+  }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row input { flex: 1; min-width: 0; }
+  .topic { font-family: Consolas, monospace; font-size: 1rem; }
+  .err { color: #c00000; font-size: 1rem; min-height: 1.2em; margin-top: 6px; }
+
+  /* Searching for devices */
+  .searching { display: flex; align-items: center; gap: 10px; }
+  .spinner { width: 22px; height: 22px; border: 4px solid var(--c); border-top-color: transparent; border-radius: 50%; animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .dev { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 3px solid var(--c); border-radius: 50px; padding: 6px 8px 6px 16px; margin-bottom: 8px; }
+  .dev button { padding: 6px 16px; font-size: .95rem; }
+
+  /* Enlarge, then back to normal */
+  @keyframes pop { 0% { transform: scale(1); } 45% { transform: scale(1.07); } 100% { transform: scale(1); } }
+  .pop { animation: pop 1s ease-in-out; }
+
+  /* Live sensing panel */
+  .nav { font-size: 1.15rem; padding: 11px 28px; }
+  footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
+  #connRow { width: min(560px, 92vw); display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: -12px 0 -4px; }
+  #connRow #conn { margin: 0; width: auto; }
+  /* Connect box: ID box sits on the same line as its Done button */
+  #idBox .body { padding-bottom: 82px; }
+  #idBox .idRow { position: absolute; left: 34px; right: 150px; bottom: 22px; }
+  #idBox .idRow input { height: 38px; padding: 0 16px; }
+  @media (max-width: 600px) {
+    #idBox .body { padding-bottom: 6px; }
+    #idBox .idRow { position: static; margin-top: 6px; }
+  }
+  #discBtn { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
+  #conn { width: min(560px, 92vw); text-align: center; font-size: 1rem; margin: -12px 0 -14px; }
+  #conn.off { color: #c00000; }
+  #idBox[hidden] { display: none; }
+  #live { width: min(560px, 92vw); border: 4px solid #160694; border-radius: 50px; padding: 22px 34px 26px; font-size: 1.1rem; color: #160694; }
+  .acRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 4px solid currentColor; }
+  #live.paused { border-color: #8a8aa3; color: #6b6b85; }
+  #live h2 { margin: 0 0 8px; font-size: 1.3rem; font-weight: normal; }
+  #live .grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; }
+  #live.alert { border-color: #c00000; color: #c00000; animation: flash 1s infinite; }
+  @keyframes flash { 50% { background: #ffe1e1; } }
+</style>
+</head>
+<body>
+
+<header><h1><span class="emoji">&#x2744;&#xFE0F;</span>BreezeCheck<span class="emoji">&#x2744;&#xFE0F;</span></h1></header>
+
+<main>
+  <section class="box" id="discBox">
+    <div class="label">Disconnected</div>
+    <div class="body">
+      <div class="title">Your session has been disconnected.</div>
+      <p>Connect the ESP32 to the WiFi again:</p>
+      <p class="note">1. On your laptop, join the WiFi <b>BreezeCheck-Setup</b>.<br>
+      2. Pick your WiFi, type its password and click <b>Connect</b>.<br>
+      3. The BreezeCheck website opens again by itself.</p>
+    </div>
+    <div class="corner">
+      <svg viewBox="0 0 64 64"><path d="M8 26a34 34 0 0 1 48 0"/><path d="M16 34a22 22 0 0 1 32 0"/><path d="M24 42a10 10 0 0 1 16 0"/><circle cx="32" cy="50" r="3"/><line x1="10" y1="10" x2="54" y2="54"/></svg>
+      <a class="btn" href="index.html">Enter an ID</a>
+    </div>
+  </section>
+</main>
+
+<footer><span class="emoji">&#x2744;&#xFE0F;</span> Made by Maryam Arif Year 8A <span class="emoji">&#x2744;&#xFE0F;</span></footer>
+</body>
+</html>
