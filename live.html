@@ -119,7 +119,7 @@
     <div class="label">Connect</div>
     <div class="body">
       <div class="title">Enter your BreezeCheck ID</div>
-      <p class="note">It's shown on the green "Connected" screen of BreezeCheck-Setup (the part after ?id=), and in Arduino's Serial Monitor. It looks like a1b2c3d4e5f6.</p>
+      <p class="note">It's the part after ?id= in the link from the BreezeCheck-Setup "Connected" screen, and it's shown in Arduino's Serial Monitor. It looks like a1b2c3d4e5f6.</p>
       <div class="idRow"><input id="idInput" placeholder="BreezeCheck ID" autocapitalize="none"></div>
     </div>
     <div class="corner">
@@ -174,11 +174,9 @@ function myDeviceName() {
 //    breezecheck/<id>/hello   <-> websites that are open right now
 // ---------------------------------------------------------------
 const params = new URLSearchParams(location.search);
-// Always ask for the ID first. The ID in the link is only used when coming from
-// this website's own buttons (steps <-> live sensing), never by itself.
-const fromOwnPage = document.referrer.startsWith(location.origin + location.pathname.replace(/[^/]*$/, ""));
-let deviceId = fromOwnPage ? (params.get("id") || "").trim().toLowerCase() : "";
-if (location.search) history.replaceState(null, "", location.pathname);   // so a refresh asks again
+// The BreezeCheck ID lives in the link (?id=...). With it, the page connects straight
+// away; without it, the page asks for the ID and then adds it to the link.
+let deviceId = (params.get("id") || "").trim().toLowerCase();
 const sessionId = Math.random().toString(36).slice(2, 10);
 let client = null, base = "", espOnline = false, lastStatusAt = 0;
 const others = {};   // websites open right now: sessionId -> {name, seen}
@@ -187,6 +185,7 @@ function useId() {
   const v = document.getElementById("idInput").value.trim().toLowerCase();
   if (!v) return;
   deviceId = v;
+  history.replaceState(null, "", location.pathname + "?id=" + encodeURIComponent(v));   // ID in the address bar
   document.getElementById("idBox").hidden = true;
   startLink();
 }
