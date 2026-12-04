@@ -97,6 +97,14 @@
   /* Live sensing panel */
   .nav { font-size: 1.15rem; padding: 11px 28px; transition: background .4s; }
   .nav.locked { background: #b9b9c6; color: #FFFFFF; pointer-events: none; cursor: default; }
+  /* "Add a device" pop-up */
+  .modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px;
+           background: rgba(255, 255, 255, .35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .modal[hidden] { display: none; }
+  .modalBox { min-height: 300px; animation: pop .5s ease-out; }
+  .modalBox .body { padding-bottom: 150px; }
+  #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
+
   /* Bar that points to the current step when it's scrolled out of view */
   #jump { position: fixed; left: 0; right: 0; z-index: 50; display: flex; justify-content: center;
           padding: 10px 16px; background: rgba(255, 255, 255, .35);
@@ -220,6 +228,18 @@
   <a class="btn nav locked" id="toLive" href="live.html" aria-disabled="true">Live sensing &rarr;</a>
 
 </main>
+
+<!-- "Add a device" pop-up -->
+<div id="devModal" class="modal" hidden onclick="if (event.target === this) closeDevices()">
+  <section class="box modalBox" role="dialog" aria-modal="true" aria-label="Add a device">
+    <div class="label">Add a device</div>
+    <div class="body" id="devList"></div>
+    <div class="corner">
+      <svg viewBox="0 0 64 64"><rect x="20" y="10" width="24" height="44" rx="5"/><line x1="29" y1="48" x2="35" y2="48"/><path d="M6 22a16 16 0 0 1 0 20"/><path d="M12 26a9 9 0 0 1 0 12"/><path d="M58 22a16 16 0 0 0 0 20"/><path d="M52 26a9 9 0 0 0 0 12"/></svg>
+      <button id="devCancel" onclick="closeDevices()">Cancel</button>
+    </div>
+  </section>
+</div>
 
 <div id="jump"><button id="jumpBtn" onclick="jumpToStep()"></button></div>
 
@@ -433,32 +453,37 @@ function render() {
 
 // ---- Box 1: Add a device ----
 async function searchDevices() {
-  searching = true;
-  const c = document.getElementById("b1content");
-  c.innerHTML = '<div class="searching"><div class="spinner"></div><span>Searching for devices...</span></div>';
-  document.getElementById("addBtn").disabled = true;
+  const modal = document.getElementById("devModal");
+  const c = document.getElementById("devList");
+  modal.hidden = false;
+  c.innerHTML = '<div class="title">Looking for devices</div><div class="searching"><div class="spinner"></div><span>Searching for devices...</span></div>' +
+                '<p class="note" style="margin-top:12px">Devices show up here when they have this website open.</p>';
   await new Promise(r => setTimeout(r, 3000));
+  if (modal.hidden) return;   // cancelled
   const now = Date.now();
   const list = [{ id: sessionId, name: myDeviceName() }].concat(
     Object.entries(others).filter(([sid, o]) => sid !== sessionId && now - o.seen < 15000).map(([sid, o]) => ({ id: sid, name: o.name })));
-  c.innerHTML = "";
-  if (list.length === 0) {
-    c.innerHTML = '<p class="note">No devices found. Open this website on the device, then try again.</p>';
-  }
+  c.innerHTML = '<div class="title">Devices found</div>';
   list.forEach(d => {
     const row = document.createElement("div"); row.className = "dev";
-    const name = d.name + (d.id === sessionId ? " (this device)" : "");
-    const span = document.createElement("span"); span.textContent = name;
+    const span = document.createElement("span"); span.textContent = d.name + (d.id === sessionId ? " (this device)" : "");
     const btn = document.createElement("button"); btn.textContent = "Add";
     btn.onclick = async () => {
-      try { await post({ addDevice: d.name + (d.id === sessionId ? "" : " (" + d.id.slice(0, 4) + ")") }); } catch (e) {}
-      searching = false; lastDevices = null; render();
+      btn.disabled = true;
+      try {
+        await post({ addDevice: d.name + (d.id === sessionId ? "" : " (" + d.id.slice(0, 4) + ")") });
+        closeDevices(); lastDevices = null; render();
+      } catch (e) {
+        btn.disabled = false;
+        const m = document.getElementById("devMsg"); if (m) m.textContent = e.message;
+      }
     };
     row.appendChild(span); row.appendChild(btn); c.appendChild(row);
   });
-  document.getElementById("addBtn").disabled = false;
-  equalize();
+  const msg = document.createElement("p"); msg.className = "note"; msg.id = "devMsg"; c.appendChild(msg);
 }
+function closeDevices() { document.getElementById("devModal").hidden = true; }
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDevices(); });
 
 // ---- Box 2: ntfy ----
 function copyTopic() {
