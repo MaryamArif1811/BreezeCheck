@@ -187,7 +187,7 @@
     <div class="corner">
       <svg viewBox="0 0 64 64"><rect x="20" y="10" width="24" height="44" rx="5"/><line x1="29" y1="48" x2="35" y2="48"/><path d="M6 22a16 16 0 0 1 0 20"/><path d="M12 26a9 9 0 0 1 0 12"/><path d="M58 22a16 16 0 0 0 0 20"/><path d="M52 26a9 9 0 0 0 0 12"/></svg>
       <div class="btnRow">
-        <button id="findBtn" class="whiteBtn" onclick="askDeviceName()" hidden>? Can't find your device</button>
+        <button id="findBtn" class="whiteBtn" onclick="askDeviceName()">Can't find your device?</button>
         <button id="addBtn" onclick="searchDevices()">Add a device</button>
       </div>
     </div>
@@ -637,7 +637,6 @@ function render() {
 // "Add a device": uses the browser's own Bluetooth device pop-up where available
 // (Chrome / Edge). Elsewhere (iPhone, iPad, Firefox) it falls back to our pop-up.
 async function searchDevices() {
-  document.getElementById("findBtn").hidden = false;
   if (navigator.bluetooth && navigator.bluetooth.requestDevice) {
     let dev;
     try {
