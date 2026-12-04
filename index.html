@@ -82,7 +82,8 @@
   .pop { animation: pop 1s ease-in-out; }
 
   /* Live sensing panel */
-  .nav { font-size: 1.15rem; padding: 11px 28px; }
+  .nav { font-size: 1.15rem; padding: 11px 28px; transition: background .4s; }
+  .nav.locked { background: #b9b9c6; color: #FFFFFF; pointer-events: none; cursor: default; }
   footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
   #conn { width: min(560px, 92vw); text-align: center; font-size: 1rem; margin: -12px 0 -14px; }
   #conn.off { color: #c00000; }
@@ -180,7 +181,7 @@
   </section>
 
   <!-- Live readings -->
-  <a class="btn nav" id="toLive" href="live.html">Live sensing &rarr;</a>
+  <a class="btn nav locked" id="toLive" href="live.html" aria-disabled="true">Live sensing &rarr;</a>
 
 </main>
 
@@ -333,6 +334,10 @@ function render() {
 
   // Next step to do: scroll + enlarge when it changes
   let next = boxes.findIndex((b, i) => !isDone(i));
+  // "Live sensing" button: grey until all 4 boxes are green
+  const toLive = document.getElementById("toLive");
+  toLive.classList.toggle("locked", next !== -1);
+  toLive.setAttribute("aria-disabled", next !== -1 ? "true" : "false");
   if (next !== current) {
     const wasWorking = current >= 0;
     current = next;
