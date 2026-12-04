@@ -47,7 +47,7 @@
     .box { display: flex; flex-direction: column; }
     .corner { position: static; padding: 0 26px 22px; margin-left: auto; margin-top: auto; width: fit-content; }
   }
-  .corner svg { width: 92px; height: 92px; fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .4s; }
+  .corner svg { width: 112px; height: 112px; fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: stroke .4s; }
 
   button, .btn {
     font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.05rem;
@@ -183,7 +183,7 @@
       <p class="note pwa">Don't have a phone or tablet? <a href="https://ntfy.sh/app" target="_blank">Use ntfy in your browser</a></p>
       <p class="note">Open ntfy, tap <b>+</b> and subscribe to this topic:</p>
       <div class="row topicRow">
-        <input id="topic" class="topic" readonly value="...">
+        <input id="topic" class="topic" readonly value="" placeholder="Enter your BreezeCheck ID above first">
         <button onclick="copyTopic()" id="copyBtn">Copy</button>
       </div>
     </div>
