@@ -106,6 +106,9 @@
   #jump.show { opacity: 1; pointer-events: auto; }
   #jump button { background: #FFFFFF; color: #160694; border: 3px solid #160694; white-space: nowrap; }
   footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
+  #connRow { width: min(560px, 92vw); display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: -12px 0 -4px; }
+  #connRow #conn { margin: 0; width: auto; }
+  #discBtn { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
   #conn { width: min(560px, 92vw); text-align: center; font-size: 1rem; margin: -12px 0 -14px; }
   #conn.off { color: #c00000; }
   #idBox[hidden] { display: none; }
@@ -121,7 +124,7 @@
 <header><h1><span class="emoji">&#x2744;&#xFE0F;</span>BreezeCheck<span class="emoji">&#x2744;&#xFE0F;</span></h1></header>
 
 <main>
-  <p id="conn">Connecting to BreezeCheck...</p>
+  <div id="connRow"><p id="conn">Connecting to BreezeCheck...</p><button id="discBtn" onclick="disconnect()" hidden>Disconnect</button></div>
 
   <!-- Shown only if the page was opened without a BreezeCheck ID -->
   <section class="box" id="idBox" hidden>
@@ -240,7 +243,7 @@ function myDeviceName() {
 // ---------------------------------------------------------------
 const params = new URLSearchParams(location.search);
 let deviceId = (params.get("id") || "").trim().toLowerCase();
-try { if (!deviceId) deviceId = sessionStorage.getItem("breezecheckId") || ""; else sessionStorage.setItem("breezecheckId", deviceId); } catch (e) {}
+try { if (!deviceId) deviceId = localStorage.getItem("breezecheckId") || ""; else localStorage.setItem("breezecheckId", deviceId); } catch (e) {}
 const sessionId = Math.random().toString(36).slice(2, 10);
 let client = null, base = "", espOnline = false, lastStatusAt = 0;
 const others = {};   // websites open right now: sessionId -> {name, seen}
@@ -253,7 +256,15 @@ function useId() {
 
 function liveLink() { return "live.html?id=" + encodeURIComponent(deviceId); }
 
+// Forget this BreezeCheck on this device (asks for the ID again)
+function disconnect() {
+  try { localStorage.removeItem("breezecheckId"); } catch (e) {}
+  try { if (client) client.end(true); } catch (e) {}
+  location.href = location.pathname;   // same page, without ?id=
+}
+
 function startLink() {
+  document.getElementById("discBtn").hidden = !deviceId;
   document.getElementById("toLive").href = liveLink();
   if (!deviceId) {
     document.getElementById("idBox").hidden = false;
@@ -394,7 +405,7 @@ function render() {
     current = next;
     if (next >= 0) spotlight(next);
     // All 4 steps just finished: go to the live sensing page
-    else if (wasWorking) setTimeout(() => { location.href = liveLink(); }, 1500);
+    else if (wasWorking) setTimeout(() => { leaving = true; location.href = liveLink(); }, 1500);
   }
 
   if (needEqualize) { needEqualize = false; equalize(); }
@@ -467,6 +478,22 @@ function beep() {
 }
 document.addEventListener("click", unlockAudio);
 window.addEventListener("resize", equalize);
+
+// Warn before refreshing/closing if something was typed but not sent with Done
+function unsavedTyping() {
+  if (!state) return false;
+  const ac = document.getElementById("ac").value.trim();
+  const item = document.getElementById("item").value.trim();
+  const acChanged = ac !== "" && parseFloat(ac) !== state.ac;
+  const itemChanged = item !== "" && item !== state.item;
+  return acChanged || itemChanged;
+}
+window.addEventListener("beforeunload", e => {
+  if (leaving || !unsavedTyping()) return;
+  e.preventDefault();
+  e.returnValue = "";   // the browser shows its own "Changes may not be saved" message
+});
+let leaving = false;   // set when the page moves on by itself (e.g. to live sensing)
 if (document.fonts) document.fonts.ready.then(equalize);
 
 startLink();
