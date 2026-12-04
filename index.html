@@ -114,8 +114,8 @@
   .modalBox .body { padding-bottom: 150px; }
   .btnRow { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
   .typeRow { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-  .typeRow button { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
-  .typeRow button.sel { background: #160694; color: #FFFFFF; }
+  .typeRow button { background: #FFFFFF; color: var(--c); border: 3px solid var(--c); }
+  .typeRow button.sel { background: var(--c); color: #FFFFFF; }
   .nameRow { display: flex; gap: 10px; align-items: center; }
   .nameRow input { flex: 1; min-width: 0; height: 38px; padding: 0 16px; }
   .whiteBtn, #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
@@ -183,11 +183,17 @@
       <div id="b1content">
         <p class="note">Turn on Bluetooth on the device where you'll get notifications, then tap Add a device and pick it from the list.</p>
       </div>
+      <p class="note">What kind of device is it?</p>
+      <div class="typeRow">
+        <button id="tPhone" onclick="pickKind('📱')">📱 Phone / tablet</button>
+        <button id="tComp" onclick="pickKind('💻')">💻 Computer</button>
+      </div>
+      <p class="note" id="kindMsg"></p>
     </div>
     <div class="corner">
       <svg viewBox="0 0 64 64"><rect x="20" y="10" width="24" height="44" rx="5"/><line x1="29" y1="48" x2="35" y2="48"/><path d="M6 22a16 16 0 0 1 0 20"/><path d="M12 26a9 9 0 0 1 0 12"/><path d="M58 22a16 16 0 0 0 0 20"/><path d="M52 26a9 9 0 0 0 0 12"/></svg>
       <div class="btnRow">
-        <button id="findBtn" class="whiteBtn" onclick="askDeviceName()" hidden>Can't find your device?</button>
+        <button id="findBtn" class="whiteBtn" onclick="findDevices()" hidden>Can't find your device?</button>
         <button id="addBtn" onclick="searchDevices()">Add a device</button>
       </div>
     </div>
@@ -636,14 +642,35 @@ function render() {
 // ---- Box 1: Add a device ----
 // "Add a device": uses the browser's own Bluetooth device pop-up where available
 // (Chrome / Edge). Elsewhere (iPhone, iPad, Firefox) it falls back to our pop-up.
+// Phone / tablet or computer, picked in Step 1
+let selKind = "";
+function pickKind(k) {
+  selKind = k;
+  document.getElementById("tPhone").classList.toggle("sel", k === "📱");
+  document.getElementById("tComp").classList.toggle("sel", k === "💻");
+  setText("kindMsg", "");
+}
+function needKind() {
+  if (selKind) return false;
+  setText("kindMsg", "Pick Phone / tablet or Computer first.");
+  return true;
+}
+// "Can't find your device?": list of devices that have this website open
+function findDevices() { if (!needKind()) searchDevicesOnPage(); }
+
 async function searchDevices() {
-  document.getElementById("findBtn").hidden = false;   // shows once Add a device is clicked
+  if (needKind()) return;
+  showFind(true);   // only while the Bluetooth list or a pop-up is open
   if (navigator.bluetooth && navigator.bluetooth.requestDevice) {
     let dev;
     try {
       dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
     } catch (e) {
-      if (e.name === "NotFoundError") return;           // pop-up closed without choosing
+      if (e.name === "NotFoundError") {                 // list closed without choosing
+        // short wait so a click on the button (which also closes the list) still works
+        setTimeout(() => { if (document.getElementById("devModal").hidden) showFind(false); }, 400);
+        return;
+      }
       return searchDevicesOnPage();                     // Bluetooth off / blocked: use our pop-up
     }
     return askDeviceName(dev && dev.name ? dev.name : "");   // name it and say phone/tablet or computer
@@ -660,30 +687,20 @@ async function addNamedDevice(name) {
   }
 }
 
-// Name pop-up: type the name and pick phone/tablet or computer
+// Name pop-up: for a device that didn't share its name
 // (saved as "📱 name" or "💻 name" so Step 2 knows which button to show)
 function askDeviceName(prefill) {
   document.getElementById("devModal").hidden = false;
   document.getElementById("devList").innerHTML = '<div class="title">Name your device</div>' +
-    '<p class="note">Type the name of the device where you\'ll get notifications, and pick what kind it is.</p>' +
-    '<div class="typeRow"><button id="tPhone">📱 Phone / tablet</button><button id="tComp">💻 Computer</button></div>' +
+    '<p class="note">Type the name of the device where you\'ll get notifications.</p>' +
     '<div class="nameRow"><input id="devName" maxlength="40" placeholder="e.g. Maryam\'s iPad"><button id="devNameBtn">Add</button></div>' +
     '<p class="note" id="devMsg"></p>';
-  let kind = "";
-  const pickKind = k => {
-    kind = k;
-    document.getElementById("tPhone").classList.toggle("sel", k === "📱");
-    document.getElementById("tComp").classList.toggle("sel", k === "💻");
-  };
-  document.getElementById("tPhone").onclick = () => pickKind("📱");
-  document.getElementById("tComp").onclick = () => pickKind("💻");
   const nameBox = document.getElementById("devName");
   nameBox.value = typeof prefill === "string" ? prefill : "";
   const go = () => {
-    const v = nameBox.value.trim(), m = document.getElementById("devMsg");
-    if (!v) { m.textContent = "Type a name for the device."; return; }
-    if (!kind) { m.textContent = "Pick Phone / tablet or Computer."; return; }
-    addNamedDevice(kind + " " + v);
+    const v = nameBox.value.trim();
+    if (!v) { document.getElementById("devMsg").textContent = "Type a name for the device."; return; }
+    addNamedDevice(selKind + " " + v);
   };
   document.getElementById("devNameBtn").onclick = go;
   nameBox.onkeydown = e => { if (e.key === "Enter") go(); };
@@ -712,7 +729,7 @@ async function searchDevicesOnPage() {
     btn.onclick = async () => {
       btn.disabled = true;
       try {
-        await post({ addDevice: kindOf(d.name) + " " + d.name + (d.id === sessionId ? "" : " (" + d.id.slice(0, 4) + ")") });
+        await post({ addDevice: (selKind || kindOf(d.name)) + " " + d.name + (d.id === sessionId ? "" : " (" + d.id.slice(0, 4) + ")") });
         closeDevices(); lastDevices = null; render();
       } catch (e) {
         btn.disabled = false;
@@ -721,9 +738,14 @@ async function searchDevicesOnPage() {
     };
     row.appendChild(span); row.appendChild(btn); c.appendChild(row);
   });
+  const other = document.createElement("div"); other.className = "dev";
+  const os = document.createElement("span"); os.textContent = "Not in the list?";
+  const ob = document.createElement("button"); ob.className = "whiteBtn"; ob.textContent = "Type its name"; ob.onclick = () => askDeviceName("");
+  other.appendChild(os); other.appendChild(ob); c.appendChild(other);
   const msg = document.createElement("p"); msg.className = "note"; msg.id = "devMsg"; c.appendChild(msg);
 }
-function closeDevices() { document.getElementById("devModal").hidden = true; }
+function closeDevices() { document.getElementById("devModal").hidden = true; showFind(false); }
+function showFind(on) { document.getElementById("findBtn").hidden = !on; }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDevices(); });
 
 // ---- Box 2: ntfy ----
