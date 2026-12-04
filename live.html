@@ -311,18 +311,28 @@ function render() {
   setText("lAc", state.ac === null ? "-" : state.ac + " °C");
   setText("lDiff", (state.ac === null || state.room === null) ? "-" :
     (state.room - state.ac >= 0 ? "+" : "") + (state.room - state.ac).toFixed(1) + " °C" + (state.hot ? " (too warm)" : ""));
+  // Location: exact GPS if found, otherwise the approximate one from the internet
   const g = document.getElementById("lGps");
-  if (state.gps && state.gps !== lastGps) {
-    lastGps = state.gps;
+  const locKey = (state.gps || "") + "|" + (state.approx || "") + "|" + (state.gps ? "" : state.sats);
+  if (locKey !== lastGps) {
+    lastGps = locKey;
     g.innerHTML = "";
-    const a = document.createElement("a");
-    a.href = "https://www.google.com/maps/search/?api=1&query=" + state.gps;
-    a.target = "_blank"; a.textContent = "Open in Maps"; a.style.color = "inherit";
-    g.appendChild(a);
-  } else if (!state.gps) {
-    setText("lGps", "searching for satellites (" + state.sats + " found)");
+    const mapLink = (where, text) => {
+      const a = document.createElement("a");
+      a.href = "https://www.google.com/maps/search/?api=1&query=" + where;
+      a.target = "_blank"; a.textContent = text; a.style.color = "inherit";
+      return a;
+    };
+    if (state.gps) {
+      g.appendChild(mapLink(state.gps, "Open in Maps"));
+    } else if (state.approx) {
+      g.appendChild(document.createTextNode("GPS location not found · approximate: " + (state.approxPlace || "") + " ("));
+      g.appendChild(mapLink(state.approx, "Open in Maps"));
+      g.appendChild(document.createTextNode(")"));
+    } else {
+      g.textContent = "GPS location not found (searching, " + state.sats + " satellites)";
+    }
   }
-
   if (state.alert) beep();
 }
 

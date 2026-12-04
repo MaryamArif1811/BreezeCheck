@@ -117,6 +117,11 @@ bool          statusChanged  = true;
 double lastLat = 0, lastLng = 0;
 bool   haveLocation = false;
 
+// Approximate location from the internet (used only while the GPS has no fix)
+String        approxLocation = "";      // "latitude,longitude"
+String        approxPlace    = "";      // e.g. "Dubai, United Arab Emirates"
+unsigned long lastApproxTry  = 0;
+
 // WiFi state
 String        pendingSsid, pendingPass, pendingUser;
 int           connectState     = 0;     // 0 idle, 1 connecting, 2 connected, 3 failed
@@ -164,8 +169,9 @@ bool sendNtfy(const String& title, const String& message,
   http.addHeader("Title", title);
   http.addHeader("Priority", priority);
   http.addHeader("Tags", tags);
-  if (mapsButton && haveLocation) {
-    String maps = "https://www.google.com/maps/search/?api=1&query=" + GPS_location;
+  String where = haveLocation ? GPS_location : approxLocation;   // exact, or approximate
+  if (mapsButton && where.length()) {
+    String maps = "https://www.google.com/maps/search/?api=1&query=" + where;
     http.addHeader("Click", maps);    // tapping the notification opens Maps
     http.addHeader("Actions", "view, Open in Maps, " + maps);
   }
@@ -218,6 +224,33 @@ void readGps() {
   }
 }
 
+// Asks ip-api.com (free, no account) roughly where this internet connection is.
+// Only used while the GPS has no fix; accurate to about the city/area.
+void fetchApproxLocation() {
+  lastApproxTry = millis();
+  HTTPClient http;
+  if (!http.begin("http://ip-api.com/json/?fields=status,lat,lon,city,country")) return;
+  int code = http.GET();
+  String body = code == 200 ? http.getString() : "";
+  http.end();
+  if (body.indexOf("\"success\"") < 0) return;
+  auto field = [&](const char* key) -> String {
+    String k = String("\"") + key + "\":";
+    int i = body.indexOf(k); if (i < 0) return "";
+    i += k.length();
+    bool quoted = body[i] == '"'; if (quoted) i++;
+    int j = i;
+    while (j < (int)body.length() && (quoted ? body[j] != '"' : (body[j] != ',' && body[j] != '}'))) j++;
+    return body.substring(i, j);
+  };
+  String lat = field("lat"), lon = field("lon");
+  if (!lat.length() || !lon.length()) return;
+  approxLocation = lat + "," + lon;
+  approxPlace = field("city") + ", " + field("country");
+  statusChanged = true;
+  Serial.println("Approximate location (GPS not found yet): " + approxPlace);
+}
+
 // ======================================================================
 //  Alert logic
 // ======================================================================
@@ -235,7 +268,10 @@ void checkAlert() {
       msg += "Room is " + String(roomTemperature, 1) + "°C, " +
              String(diff, 1) + "°C warmer than the AC (" +
              String(AC_temperature, 1) + "°C).";
-      if (!haveLocation) msg += "\nLocation not available yet.";
+      if (!haveLocation) {
+        msg += "\nGPS location not found.";
+        if (approxPlace.length()) msg += " Approximate location: " + approxPlace;
+      }
 
       bool ok = sendNtfy("BreezeCheck alert", msg, "high", "warning,snowflake", true);
       // If sending failed, try again in 30 s instead of waiting 10 min
@@ -276,6 +312,8 @@ void publishStatus() {
   j += "\"hot\":"       + String(isHot ? "true" : "false") + ",";
   j += "\"alert\":"     + String(alertActive ? "true" : "false") + ",";
   j += "\"gps\":\""     + GPS_location + "\",";
+  j += "\"approx\":\""  + approxLocation + "\",";
+  j += "\"approxPlace\":\"" + jsonEscape(approxPlace) + "\",";
   j += "\"sats\":"      + String(gps.satellites.isValid() ? gps.satellites.value() : 0) + ",";
   j += "\"wifi\":\""    + jsonEscape(WiFi.SSID()) + "\",";
   j += "\"uptime\":"    + String(millis() / 1000);
@@ -620,6 +658,12 @@ void loop() {
   manageWifi();
   manageMqtt();
   if (disconnectAsked) disconnectSession();
+
+  // No GPS fix yet: get an approximate location (first try after 20 s, then every 30 min)
+  if (!haveLocation && WiFi.status() == WL_CONNECTED &&
+      millis() - lastApproxTry > (approxLocation.length() ? 30UL * 60UL * 1000UL : 20000UL)) {
+    fetchApproxLocation();
+  }
 
   if (millis() - lastTempRead >= TEMP_INTERVAL_MS) {
     lastTempRead = millis();
