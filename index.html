@@ -58,6 +58,8 @@
   button:disabled { opacity: .5; cursor: default; }
 
   .stores { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 12px; }
+  .pwa { margin: -2px 0 10px; }
+  .pwa a { color: inherit; text-decoration: underline; }
   .box .stores a { border: 3px solid var(--c); color: var(--c); background: transparent; padding: 6px 16px; }
 
   input {
@@ -145,10 +147,10 @@
     <div class="body">
       <div class="title">Install the ntfy app on your added device</div>
       <div class="stores">
-        <a class="btn" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank">App Store (iPhone / iPad / Mac)</a>
+        <a class="btn" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank">App Store</a>
         <a class="btn" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank">Google Play</a>
-        <a class="btn" href="https://ntfy.sh/app" target="_blank">Windows / Linux / older Mac</a>
       </div>
+      <p class="note pwa">Don't have a phone or tablet? <a href="https://ntfy.sh/app" target="_blank">Use ntfy in your browser</a></p>
       <p class="note">Open ntfy, tap <b>+</b> and subscribe to this topic:</p>
       <div class="row">
         <input id="topic" class="topic" readonly value="...">
