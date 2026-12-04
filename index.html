@@ -116,8 +116,9 @@
 
   /* Bar that points to the current step when it's scrolled out of view */
   #jump { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; justify-content: center;
-          padding: 10px 16px; background: rgba(120, 120, 130, .35);
+          padding: 46px 16px 12px; background: linear-gradient(to bottom, rgba(120, 120, 130, 0), rgba(120, 120, 130, .4));
           backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+          -webkit-mask-image: linear-gradient(to bottom, transparent, #000 65%); mask-image: linear-gradient(to bottom, transparent, #000 65%);
           opacity: 0; pointer-events: none; transition: opacity .3s; }
   #jump.show { opacity: 1; pointer-events: auto; }
   #jump button { background: #FFFFFF; color: #160694; border: 3px solid #160694; white-space: nowrap; }
