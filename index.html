@@ -58,6 +58,17 @@
   button:disabled { opacity: .5; cursor: default; }
 
   .stores { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 12px; }
+  .box .stores a.badge { display: inline-block; line-height: 0; border: none; padding: 0; background: none; border-radius: 0; }
+  .stores .badge img { height: 46px; width: auto; display: block; }
+  .stores:has(.badge) { gap: 12px; }
+  /* Step 2: topic box + Copy sit on the same line as the Done button */
+  .topic { height: 38px; padding: 0 16px; }
+  #b2 .body { padding-bottom: 82px; }
+  #b2 .topicRow { position: absolute; left: 34px; right: 150px; bottom: 22px; }
+  @media (max-width: 600px) {
+    #b2 .body { padding-bottom: 6px; }
+    #b2 .topicRow { position: static; margin-bottom: 8px; }
+  }
   .pwa { margin: -2px 0 10px; }
   .pwa a { color: inherit; text-decoration: underline; }
   .box .stores a { border: 3px solid var(--c); color: var(--c); background: transparent; padding: 6px 16px; }
@@ -147,12 +158,12 @@
     <div class="body">
       <div class="title">Install the ntfy app on your added device</div>
       <div class="stores">
-        <a class="btn" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank">App Store</a>
-        <a class="btn" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank">Google Play</a>
+        <a class="badge" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank"><img src="appstore-badge.svg" alt="Download on the App Store"></a>
+        <a class="badge" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank"><img src="googleplay-badge.png" alt="Get it on Google Play"></a>
       </div>
       <p class="note pwa">Don't have a phone or tablet? <a href="https://ntfy.sh/app" target="_blank">Use ntfy in your browser</a></p>
       <p class="note">Open ntfy, tap <b>+</b> and subscribe to this topic:</p>
-      <div class="row">
+      <div class="row topicRow">
         <input id="topic" class="topic" readonly value="...">
         <button onclick="copyTopic()" id="copyBtn">Copy</button>
       </div>
@@ -169,7 +180,7 @@
     <div class="body">
       <div class="title">Input AC temperature</div>
       <div class="row">
-        <input id="ac" type="number" inputmode="decimal" min="10" max="35" step="0.5" placeholder="e.g. 24">
+        <input id="ac" type="number" inputmode="decimal" step="0.5" placeholder="e.g. 24">
         <span>°C</span>
       </div>
       <div class="err" id="acErr"></div>
@@ -250,6 +261,7 @@ function startLink() {
     return;
   }
   base = "breezecheck/" + deviceId;
+  document.getElementById("topic").value = "breezecheck-" + deviceId;   // ntfy topic = breezecheck-<ID>
   client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt", { clientId: "bcweb-" + sessionId, reconnectPeriod: 3000 });
   client.on("connect", () => {
     client.subscribe([base + "/status", base + "/online", base + "/hello"]);
@@ -432,7 +444,7 @@ async function saveAc() {
   unlockAudio();
   const e = document.getElementById("acErr"); e.textContent = "";
   const v = parseFloat(document.getElementById("ac").value);
-  if (isNaN(v) || v < 10 || v > 35) { e.textContent = "AC temperature must be 10-35 °C"; return; }
+  if (isNaN(v)) { e.textContent = "Type the AC temperature as a number"; return; }
   try { await post({ ac: v }); }
   catch (x) { e.textContent = x.message; }
 }

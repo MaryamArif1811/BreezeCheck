@@ -286,8 +286,7 @@ void publishStatus() {
 // Applies one setting sent by the website, e.g. key "ac", value "24"
 void applySetting(const String& key, const String& value) {
   if (key == "ac") {
-    float v = value.toFloat();
-    if (v >= 10 && v <= 35) AC_temperature = v;
+    AC_temperature = value.toFloat();
   } else if (key == "item") {
     String v = value; v.trim();
     if (v.length() > 0 && v.length() <= 40) Item_name = v;
