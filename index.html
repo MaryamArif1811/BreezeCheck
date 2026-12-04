@@ -693,7 +693,7 @@ function askDeviceName(prefill) {
   document.getElementById("devModal").hidden = false;
   document.getElementById("devList").innerHTML = '<div class="title">Name your device</div>' +
     '<p class="note">Type the name of the device where you\'ll get notifications.</p>' +
-    '<div class="nameRow"><input id="devName" maxlength="40" placeholder="e.g. Maryam\'s iPad"><button id="devNameBtn">Add</button></div>' +
+    '<div class="nameRow"><input id="devName" maxlength="40" placeholder="e.g. iPad (65)"><button id="devNameBtn">Add</button></div>' +
     '<p class="note" id="devMsg"></p>';
   const nameBox = document.getElementById("devName");
   nameBox.value = typeof prefill === "string" ? prefill : "";
