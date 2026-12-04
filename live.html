@@ -119,7 +119,7 @@
     <div class="label">Connect</div>
     <div class="body">
       <div class="title">Enter your BreezeCheck ID</div>
-      <p class="note">It's the part after ?id= in the link the setup page opens, and it's also shown in Arduino's Serial Monitor (e.g. a1b2c3d4e5f6).</p>
+      <p class="note">It's shown on the green "Connected" screen of BreezeCheck-Setup (the part after ?id=), and in Arduino's Serial Monitor. It looks like a1b2c3d4e5f6.</p>
       <div class="idRow"><input id="idInput" placeholder="BreezeCheck ID" autocapitalize="none"></div>
     </div>
     <div class="corner">
@@ -174,8 +174,11 @@ function myDeviceName() {
 //    breezecheck/<id>/hello   <-> websites that are open right now
 // ---------------------------------------------------------------
 const params = new URLSearchParams(location.search);
-let deviceId = (params.get("id") || "").trim().toLowerCase();
-try { if (!deviceId) deviceId = localStorage.getItem("breezecheckId") || ""; else localStorage.setItem("breezecheckId", deviceId); } catch (e) {}
+// Always ask for the ID first. The ID in the link is only used when coming from
+// this website's own buttons (steps <-> live sensing), never by itself.
+const fromOwnPage = document.referrer.startsWith(location.origin + location.pathname.replace(/[^/]*$/, ""));
+let deviceId = fromOwnPage ? (params.get("id") || "").trim().toLowerCase() : "";
+if (location.search) history.replaceState(null, "", location.pathname);   // so a refresh asks again
 const sessionId = Math.random().toString(36).slice(2, 10);
 let client = null, base = "", espOnline = false, lastStatusAt = 0;
 const others = {};   // websites open right now: sessionId -> {name, seen}
@@ -183,7 +186,9 @@ const others = {};   // websites open right now: sessionId -> {name, seen}
 function useId() {
   const v = document.getElementById("idInput").value.trim().toLowerCase();
   if (!v) return;
-  location.search = "?id=" + encodeURIComponent(v);
+  deviceId = v;
+  document.getElementById("idBox").hidden = true;
+  startLink();
 }
 
 // AC on/off switch: off pauses the alerts
@@ -199,7 +204,6 @@ async function toggleAc() {
 
 // Forget this BreezeCheck on this device (asks for the ID again)
 function disconnect() {
-  try { localStorage.removeItem("breezecheckId"); } catch (e) {}
   try { if (client) client.end(true); } catch (e) {}
   location.href = location.pathname;   // same page, without ?id=
 }
@@ -209,6 +213,7 @@ function startLink() {
   document.getElementById("toSteps").href = "index.html?id=" + encodeURIComponent(deviceId);
   if (!deviceId) {
     document.getElementById("idBox").hidden = false;
+    document.getElementById("discBtn").hidden = true;
     setText("conn", "");
     return;
   }
