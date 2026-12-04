@@ -738,10 +738,8 @@ async function searchDevicesOnPage() {
     };
     row.appendChild(span); row.appendChild(btn); c.appendChild(row);
   });
-  const other = document.createElement("div"); other.className = "dev";
-  const os = document.createElement("span"); os.textContent = "Not in the list?";
-  const ob = document.createElement("button"); ob.className = "whiteBtn"; ob.textContent = "Type its name"; ob.onclick = () => askDeviceName("");
-  other.appendChild(os); other.appendChild(ob); c.appendChild(other);
+  const other = document.createElement("p"); other.className = "note";
+  other.textContent = "Not in the list? Check your device's WiFi settings."; c.appendChild(other);
   const msg = document.createElement("p"); msg.className = "note"; msg.id = "devMsg"; c.appendChild(msg);
 }
 function closeDevices() { document.getElementById("devModal").hidden = true; showFind(false); }
