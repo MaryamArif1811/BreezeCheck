@@ -97,7 +97,8 @@
 
   /* Live sensing panel */
   .nav { font-size: 1.15rem; padding: 11px 28px; transition: background .4s; }
-  .nav.locked { background: #b9b9c6; color: #FFFFFF; pointer-events: none; cursor: default; }
+  .nav.locked { background: #b9b9c6; color: #FFFFFF; cursor: not-allowed; }
+  #liveMsg { color: #c00000; text-align: center; margin: -10px 0 0; min-height: 1em; }
   /* "Add a device" pop-up */
   .modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px;
            background: rgba(255, 255, 255, .35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
@@ -256,7 +257,8 @@
   </section>
 
   <!-- Live readings -->
-  <a class="btn nav locked" id="toLive" href="live.html" aria-disabled="true">Live sensing &rarr;</a>
+  <a class="btn nav locked" id="toLive" href="live.html" aria-disabled="true" onclick="liveClick(event)">Live sensing &rarr;</a>
+  <p class="note" id="liveMsg"></p>
 
 </main>
 
@@ -629,6 +631,7 @@ function render() {
   const toLive = document.getElementById("toLive");
   toLive.classList.toggle("locked", next !== -1);
   toLive.setAttribute("aria-disabled", next !== -1 ? "true" : "false");
+  if (next === -1) setText("liveMsg", "");
   if (next !== current) {
     const wasWorking = current >= 0;
     current = next;
@@ -639,6 +642,32 @@ function render() {
 
   if (needEqualize) { needEqualize = false; equalize(); }
   updateJump();
+}
+
+// ---- "Live sensing" clicked before all steps are done ----
+// Shows the browser's own "Please fill out this field" style bubble on the first
+// thing still to do, and lists the unfinished steps under the button.
+function liveClick(e) {
+  if (!document.getElementById("toLive").classList.contains("locked")) { setText("liveMsg", ""); return; }
+  e.preventDefault();
+  const missing = [0, 1, 2, 3].filter(i => !state || !isDone(i));
+  setText("liveMsg", "Please complete all fields: " + missing.map(i => "Step " + (i + 1)).join(", "));
+  const i = missing[0];
+  let el, msg;
+  if (i === 0) {
+    if (pending) { el = document.getElementById("tPhone"); msg = "Please select an option."; }
+    else { el = document.getElementById("addBtn"); msg = "Please add a device."; }
+  } else if (i === 1) { el = document.getElementById("ntfyBtn"); msg = "Please subscribe in ntfy, then press Done."; }
+  else {
+    const input = document.getElementById(i === 2 ? "ac" : "item");
+    if (input.value.trim() === "") { el = input; msg = "Please fill out this field."; }
+    else { el = boxes[i].querySelector(".corner button"); msg = "Please press Done."; }
+  }
+  boxes[i].classList.remove("pop"); void boxes[i].offsetWidth; boxes[i].classList.add("pop");
+  el.setCustomValidity(msg);
+  el.reportValidity();
+  const clear = () => { el.setCustomValidity(""); ["input", "click", "blur"].forEach(t => el.removeEventListener(t, clear)); };
+  ["input", "click", "blur"].forEach(t => el.addEventListener(t, clear));
 }
 
 // ---- Box 1: Add a device ----
