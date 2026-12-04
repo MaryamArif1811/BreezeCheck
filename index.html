@@ -84,6 +84,14 @@
   /* Live sensing panel */
   .nav { font-size: 1.15rem; padding: 11px 28px; transition: background .4s; }
   .nav.locked { background: #b9b9c6; color: #FFFFFF; pointer-events: none; cursor: default; }
+  /* Bar that points to the current step when it's scrolled out of view */
+  #jump { position: fixed; left: 0; right: 0; z-index: 50; display: flex; justify-content: center;
+          padding: 10px 16px; background: rgba(255, 255, 255, .35);
+          backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+          opacity: 0; pointer-events: none; transition: opacity .3s; }
+  #jump.top { top: 0; } #jump.bottom { bottom: 0; }
+  #jump.show { opacity: 1; pointer-events: auto; }
+  #jump button { background: #FFFFFF; color: #160694; border: 3px solid #160694; white-space: nowrap; }
   footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
   #conn { width: min(560px, 92vw); text-align: center; font-size: 1rem; margin: -12px 0 -14px; }
   #conn.off { color: #c00000; }
@@ -184,6 +192,8 @@
   <a class="btn nav locked" id="toLive" href="live.html" aria-disabled="true">Live sensing &rarr;</a>
 
 </main>
+
+<div id="jump"><button id="jumpBtn" onclick="jumpToStep()"></button></div>
 
 <footer><span class="emoji">&#x2744;&#xFE0F;</span> Made by Maryam Arif Year 8A <span class="emoji">&#x2744;&#xFE0F;</span></footer>
 
@@ -296,6 +306,29 @@ function spotlight(i) {
   setTimeout(() => { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }, 500);
 }
 
+// ---- Bar that points to the current step ----
+const stepNames = ["Step 1: Add a device", "Step 2: Install ntfy", "Step 3: AC temperature", "Step 4: Item name"];
+function updateJump() {
+  const bar = document.getElementById("jump");
+  if (current < 0 || !boxes[current]) { bar.classList.remove("show"); return; }
+  const r = boxes[current].getBoundingClientRect();
+  const below = r.top > window.innerHeight - 40;   // step is further down the page
+  const above = r.bottom < 40;                     // step is further up the page
+  if (!below && !above) { bar.classList.remove("show"); return; }
+  bar.classList.toggle("bottom", below);
+  bar.classList.toggle("top", above);
+  setText("jumpBtn", (below ? "↓ " : "↑ ") + stepNames[current]);
+  bar.classList.add("show");
+}
+function jumpToStep() {
+  if (current < 0) return;
+  const b = boxes[current];
+  b.scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }, 500);
+}
+window.addEventListener("scroll", updateJump, { passive: true });
+window.addEventListener("resize", updateJump);
+
 function isDone(i) {
   if (!state) return false;
   return [state.devices.length > 0, state.ntfyDone, state.ac !== null, state.item.length > 0][i];
@@ -347,6 +380,7 @@ function render() {
   }
 
   if (needEqualize) { needEqualize = false; equalize(); }
+  updateJump();
 }
 
 // ---- Box 1: Add a device ----
