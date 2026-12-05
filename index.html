@@ -164,6 +164,8 @@
   footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
   #connRow { width: min(560px, 92vw); display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: -12px 0 -4px; }
   #connRow #conn { margin: 0; width: auto; }
+  /* "Connect ESP32 to WiFi" always goes on the line under the message */
+  #connRow:has(#usbBtn:not([hidden])) #conn { flex-basis: 100%; text-align: center; }
   /* Connect box: ID box sits on the same line as its Done button */
   #idBox .body { padding-bottom: 82px; }
   #idBox .idRow { position: absolute; left: 34px; right: 150px; bottom: 22px; }
@@ -461,6 +463,13 @@ async function checkUploaded() {
   if (!deviceId) { document.getElementById("conn").className = "off"; setText("conn", ok ? SHORT_MSG : LONG_MSG); }
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUploaded(); });
+// ESP32 plugged in / unplugged (for ports Chrome already has permission for): update straight away
+if ("serial" in navigator) {
+  navigator.serial.addEventListener("connect", () => setTimeout(checkUploaded, 1200));   // give it a moment to start
+  navigator.serial.addEventListener("disconnect", () => {
+    if (!deviceId && !sPort) { document.getElementById("conn").className = "off"; setText("conn", LONG_MSG); }
+  });
+}
 window.addEventListener("focus", () => checkUploaded());
 
 async function usbSetup() {
