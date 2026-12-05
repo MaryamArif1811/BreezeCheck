@@ -194,7 +194,7 @@
 <header><h1><span class="emoji">&#x2744;&#xFE0F;</span>BreezeCheck<span class="emoji">&#x2744;&#xFE0F;</span></h1></header>
 
 <main>
-  <div id="connRow"><p id="conn">Connecting to BreezeCheck...</p><button id="discBtn" onclick="disconnect()" hidden>Disconnect</button><button id="usbBtn" onclick="usbSetup()" hidden>Connect ESP32 to WiFi</button></div>
+  <div id="connRow"><p id="conn">Connecting to BreezeCheck...</p><button id="discBtn" onclick="disconnect()" hidden>Disconnect</button><button id="usbBtn" class="usbOff" aria-disabled="true" onclick="usbSetup()" hidden>Connect ESP32 to WiFi</button></div>
 
   <!-- Shown only if the page was opened without a BreezeCheck ID -->
   <section class="box" id="idBox" hidden>
@@ -448,7 +448,7 @@ let checking = false;
 // Plug-in / unplug signals from Chrome decide it; at the start, the ports Chrome lists.
 // Grey is only a hint: it can still be clicked (a new laptop needs that click once).
 let usbPresent = null;   // null = not known yet
-let usbGrey = false;
+let usbGrey = true;    // starts grey so it never flashes blue on refresh
 function setUsbGrey(grey) {
   usbGrey = grey;
   const u = document.getElementById("usbBtn");
