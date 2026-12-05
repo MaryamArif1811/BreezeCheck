@@ -137,7 +137,7 @@
   /* Wi-Fi pop-up: Cancel then Connect, side by side, same width */
   /* same height and padding as the Done buttons; both exactly as wide as the wider one */
   .modalBtns { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-self: flex-end; }
-  .modalBtns button { height: 38px; box-sizing: border-box; padding: 0 22px; min-width: 86px; white-space: nowrap; }
+  .modalBtns button { height: 38px; box-sizing: border-box; padding: 0 22px; width: 112px; white-space: nowrap; }   /* same size in every pop-up */
   .whiteBtn, #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
   /* added devices, each with a white "Remove" button (blue outline; green once Step 1 is done) */
   .addedRow { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 8px; }
@@ -319,7 +319,10 @@
     <div class="body" id="devList"></div>
     <div class="corner">
       <svg viewBox="-5 0 64 64"><rect x="20" y="10" width="24" height="44" rx="5"/><line x1="29" y1="48" x2="35" y2="48"/><path d="M6 22a16 16 0 0 1 0 20"/><path d="M12 26a9 9 0 0 1 0 12"/><path d="M58 22a16 16 0 0 0 0 20"/><path d="M52 26a9 9 0 0 0 0 12"/></svg>
-      <button id="devCancel" onclick="closeDevices()">Cancel</button>
+      <div class="modalBtns">
+        <button id="devCancel" onclick="closeDevices()">Cancel</button>
+        <button id="devAgain" onclick="searchDevicesOnPage()" hidden>Recheck</button>
+      </div>
     </div>
   </section>
 </div>
@@ -862,6 +865,7 @@ async function searchDevices() {
 // tablets, computers and TVs and sends back their names
 let wifiFound = null;
 async function searchDevicesOnPage() {
+  document.getElementById("devAgain").hidden = true;
   const modal = document.getElementById("devModal");
   const c = document.getElementById("devList");
   modal.hidden = false;
@@ -894,6 +898,7 @@ async function searchDevicesOnPage() {
   const other = document.createElement("p"); other.className = "note";
   other.textContent = "Not in the list? Check your device's WiFi settings."; c.appendChild(other);
   const msg = document.createElement("p"); msg.className = "note"; msg.id = "devMsg"; c.appendChild(msg);
+  document.getElementById("devAgain").hidden = false;
 }
 function closeDevices() { document.getElementById("devModal").hidden = true; }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDevices(); });
