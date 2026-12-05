@@ -653,7 +653,7 @@ function startLink() {
   if (!deviceId) {
     document.getElementById("discBtn").hidden = true;
     const e = document.getElementById("conn"); e.className = "off";
-    setText("conn", LONG_MSG);   // until we know the latest BreezeCheck.ino is uploaded
+    setText("conn", ("serial" in navigator) ? "\u00a0" : LONG_MSG);   // blank (one line) until the check below says which message
     checkUploaded();
     // Not connected: point to "Connect ESP32 to WiFi" (grows and shrinks, and the jump bar leads to it)
     current = 0; updateJump();
