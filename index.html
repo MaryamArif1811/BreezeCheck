@@ -169,6 +169,7 @@
           box-shadow: 0 2px 8px rgba(0,0,0,.28); font: 14px "Segoe UI", system-ui, sans-serif; color: #202124; }
   .vbub::before { content: ""; position: absolute; top: -7px; left: 18px; width: 12px; height: 12px; background: #FFFFFF;
                   border-left: 1px solid #bdbdbd; border-top: 1px solid #bdbdbd; transform: rotate(45deg); }
+  .vbub.right::before { left: auto; right: 18px; }
   .vbub i { flex: none; width: 20px; height: 20px; border-radius: 3px; background: #F29900; color: #FFFFFF;
             font: bold 14px/20px "Segoe UI", system-ui, sans-serif; text-align: center; font-style: normal; }
   #conn { white-space: pre-line; }   /* line break in the long message */
@@ -587,7 +588,9 @@ async function usbScan() {
   row("↻ Search again", "", () => usbScan());
   document.getElementById("wNeed").onchange = () => { document.getElementById("wUser").hidden = !document.getElementById("wNeed").checked; };
 }
+let usbNet = null;   // the WiFi picked in the list
 function usbPick(r, n) {
+  usbNet = n;
   document.querySelectorAll("#wifiList .net").forEach(x => x.classList.remove("sel")); r.classList.add("sel");
   document.getElementById("wifiForm").hidden = false;
   const s = document.getElementById("wSsid"); s.value = n.ssid; s.hidden = !!n.ssid;
@@ -604,8 +607,18 @@ async function usbJoin() {
   const user = need ? document.getElementById("wUser").value.trim() : "";
   const pass = document.getElementById("wPass").value;
   const msg = document.getElementById("wMsg"), go = document.getElementById("wifiGo");
-  if (!ssid) { msg.textContent = "Type the WiFi name."; return; }
-  if (need && !user) { msg.textContent = "Type your username."; return; }
+  // empty fields: an orange "!" bubble on each one (name, username, password)
+  const empty = [];
+  const nameEl = document.getElementById("wSsid"), userEl = document.getElementById("wUser"), passEl = document.getElementById("wPass");
+  if (!ssid) empty.push({ el: nameEl, msg: "Please fill out this field." });
+  if (need && !user) empty.push({ el: userEl, msg: "Please fill out this field." });
+  if (!pass && !passEl.hidden && usbNet && usbNet.ssid) empty.push({ el: passEl, msg: "Please fill out this field." });   // a typed-in network may have no password
+  if (empty.length) {
+    msg.textContent = "";
+    empty[0].el.focus({ preventScroll: true });
+    showBubbles(empty, true);
+    return;
+  }
   go.disabled = true;
   msg.innerHTML = '<span class="searching"><span class="spinner"></span><span>Connecting to ' + escHtml(ssid) + '...</span></span>';
   await sSend("BC:CONNECT:" + toHex(ssid) + ":" + toHex(user) + ":" + toHex(pass));
@@ -982,23 +995,38 @@ function liveClick(e) {
   });
 }
 function clearBubbles() { document.querySelectorAll(".vbub").forEach(b => b.remove()); }
-function showBubbles(marks) {
+function showBubbles(marks, inPopup = false) {
   clearBubbles();
-  marks.forEach(({ el, msg }) => {
+  marks.forEach(({ el, msg }, k) => {
     if (!el || el.offsetParent === null) return;   // not on screen
     const r = el.getBoundingClientRect();
     const b = document.createElement("div");
     b.className = "vbub";
     b.innerHTML = '<i>!</i><span></span>';
     b.querySelector("span").textContent = msg;
-    b.style.left = (r.left + window.scrollX) + "px";
-    b.style.top = (r.bottom + window.scrollY + 8) + "px";
+    if (inPopup) {   // above the pop-up, fixed to the screen
+      b.style.position = "fixed"; b.style.zIndex = "200";
+      b.style.left = r.left + "px"; b.style.top = (r.bottom + 8) + "px";
+    } else {
+      b.style.left = (r.left + window.scrollX) + "px";
+      b.style.top = (r.bottom + window.scrollY + 8) + "px";
+    }
     document.body.appendChild(b);
+    // another marked field right below (e.g. username, then password): sit on the right so that field stays readable
+    const nxt = marks[k + 1] && marks[k + 1].el;
+    if (nxt && nxt.offsetParent !== null) {
+      const rn = nxt.getBoundingClientRect();
+      if (rn.top - r.bottom < 60 && rn.top > r.top) {
+        b.classList.add("right");
+        b.style.left = (parseFloat(b.style.left) + r.width - b.offsetWidth) + "px";
+      }
+    }
   });
   // gone on the next click, key press or resize (like the browser's own bubbles)
   setTimeout(() => {
-    const done = () => { clearBubbles(); ["mousedown", "keydown", "resize"].forEach(t => window.removeEventListener(t, done, true)); };
-    ["mousedown", "keydown", "resize"].forEach(t => window.addEventListener(t, done, true));
+    const evs = inPopup ? ["mousedown", "keydown", "resize", "scroll", "wheel", "touchstart"] : ["mousedown", "keydown", "resize"];
+    const done = () => { clearBubbles(); evs.forEach(t => window.removeEventListener(t, done, true)); };
+    evs.forEach(t => window.addEventListener(t, done, true));
   }, 0);
 }
 
