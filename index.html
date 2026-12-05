@@ -1135,7 +1135,9 @@ document.addEventListener("keydown", e => {
   const box = boxes.find(b => b.contains(a)) || (current >= 0 ? boxes[current] : null);
   const main = box && { b1: "addBtn", b2: "ntfyBtn", b3: "acDone", b4: "itemDone" }[box.id];
   const btn = main && document.getElementById(main);
-  if (btn && !btn.hidden && btn.offsetParent) { e.preventDefault(); btn.click(); }
+  if (btn && !btn.hidden && btn.offsetParent) { e.preventDefault(); btn.click(); return; }
+  // nothing left to press on the steps (all done): Enter = Live sensing
+  e.preventDefault(); document.getElementById("toLive").click();
 });
 
 // ---- Box 2: ntfy ----
