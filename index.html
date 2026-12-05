@@ -594,13 +594,20 @@ function sayHello() {
   if (client && client.connected) client.publish(base + "/hello", JSON.stringify({ sid: sessionId, name: myDeviceName() }));
 }
 
+// BreezeCheck is online: remove every red "offline" / "not connected" message
+function clearOfflineMsgs() {
+  ["addMsg", "ntfyErr", "acErr", "itemErr", "kindMsg", "liveMsg"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el && /offline|not connected|didn't answer/i.test(el.textContent)) el.textContent = "";
+  });
+}
 function updateConn() {
   if (leaving) return;   // keep showing "Disconnecting..."
   const e = document.getElementById("conn");
   const fresh = Date.now() - lastStatusAt < 15000;
   if (!client || !client.connected) { e.className = "off"; setText("conn", "Connecting to the internet..."); }
   else if (!espOnline || !fresh) { e.className = "off"; setText("conn", "BreezeCheck is offline - check that it's switched on and set up on WiFi."); }
-  else { e.className = ""; setText("conn", "BreezeCheck is online" + (state && state.wifi ? " (on " + state.wifi + ")" : "")); }
+  else { e.className = ""; clearOfflineMsgs(); setText("conn", "BreezeCheck is online" + (state && state.wifi ? " (on " + state.wifi + ")" : "")); }
 }
 
 // Sends settings to the ESP32 and waits for it to confirm
