@@ -29,19 +29,15 @@
 
   USING IT
    1. Upload.
-   2. On the laptop, join the WiFi "BreezeCheck-Setup". The setup page opens
-      (or go to http://192.168.4.1). Pick your WiFi, type the password
-      (and username if it needs one), click Connect.
-   3. BreezeCheck-Setup switches off after ~10 s, the laptop goes back to its
-      normal WiFi, and the BreezeCheck website opens by itself.
+   2. Open the BreezeCheck website in Chrome or Edge on the same laptop
+      (ESP32 still plugged in) and click "Connect ESP32 to WiFi".
+      Pick your WiFi, type the password (and username if it needs one).
    Everything (WiFi and settings) is forgotten when the ESP32 is switched
    off, so do step 2 again after each restart.
   ======================================================================
 */
 
 #include <WiFi.h>
-#include <WebServer.h>
-#include <DNSServer.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include <Preferences.h>
@@ -49,7 +45,6 @@
 #include <DHT.h>
 #include <TinyGPSPlus.h>
 #include <ESPmDNS.h>     // to find phones / tablets / computers on the same WiFi
-#include "page.h"   // the WiFi setup page (in the second tab)
 
 // ---- The BreezeCheck website ----
 const char* WEBSITE_URL = "https://maryamarif1811.github.io/BreezeCheck/";
@@ -59,7 +54,6 @@ const char* MQTT_HOST = "broker.hivemq.com";
 const int   MQTT_PORT = 1883;
 
 // ---- WiFi setup ----
-const char* SETUP_NETWORK_NAME = "BreezeCheck-Setup";   // the ESP32's own WiFi
 
 // ---- Pins ----
 const int DHT_PIN      = 4;   // D4
@@ -82,8 +76,6 @@ const unsigned long STATUS_EVERY_MS  = 3000;                 // send readings to
 // ---- Objects ----
 DHT          dht(DHT_PIN, DHT11);
 TinyGPSPlus  gps;
-WebServer    server(80);
-DNSServer    dnsServer;
 Preferences  prefs;            // only used to wipe settings saved by older versions
 WiFiClient   mqttNet;
 PubSubClient mqtt(mqttNet);
@@ -128,13 +120,10 @@ unsigned long lastApproxTry  = 0;
 String        pendingSsid, pendingPass, pendingUser;
 int           connectState     = 0;     // 0 idle, 1 connecting, 2 connected, 3 failed
 unsigned long connectStartedAt = 0;
-bool          setupMode        = false; // the BreezeCheck-Setup WiFi is on
 bool          disconnectAsked  = false; // the website pressed Disconnect
 String        serialLine;               // command coming from the website over USB
-unsigned long setupCloseAt     = 0;     // when to switch BreezeCheck-Setup off
 bool findAsked                 = false; // website asked: which devices are on this WiFi?
 bool mdnsStarted               = false;
-bool fromSetupPage             = false; // WiFi chosen on the BreezeCheck-Setup page (not USB)
 
 // ======================================================================
 //  Helpers
@@ -454,7 +443,6 @@ void handleSerialCommand(const String& line) {
     int b = rest.indexOf(':', a + 1);
     if (a < 0 || b < 0) { Serial.println("BC:FAIL"); return; }
     Serial.println("BC:CONNECTING");
-    fromSetupPage = false;
     startConnecting(fromHex(rest.substring(0, a)), fromHex(rest.substring(a + 1, b)),
                     fromHex(rest.substring(b + 1)));
   }
@@ -484,7 +472,6 @@ void beginWifi(const String& ssid, const String& user, const String& pass) {
 }
 
 void startConnecting(const String& ssid, const String& user, const String& pass) {
-  setupCloseAt = 0;
   pendingSsid = ssid;
   pendingUser = user;
   pendingPass = pass;
@@ -494,110 +481,11 @@ void startConnecting(const String& ssid, const String& user, const String& pass)
   beginWifi(pendingSsid, pendingUser, pendingPass);
 }
 
-// ---- BreezeCheck-Setup WiFi and its setup page ----
-
-void startSetupMode() {
-  if (setupMode) return;
-  WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP(SETUP_NETWORK_NAME);
-  delay(200);
-  dnsServer.start(53, "*", WiFi.softAPIP());   // makes the setup page pop up
-  setupMode = true;
-  setupCloseAt = 0;
-  Serial.println();
-  Serial.println("WiFi setup: on the laptop, join the WiFi \"" + String(SETUP_NETWORK_NAME) + "\"");
-  Serial.println("then open http://" + WiFi.softAPIP().toString() + " and pick your WiFi.");
-}
-
-void stopSetupMode() {
-  dnsServer.stop();
-  WiFi.softAPdisconnect(true);
-  setupMode = false;
-  setupCloseAt = 0;
-  Serial.println("Setup network closed.");
-}
-
-void handleRoot() {
-  // On BreezeCheck-Setup (before WiFi is set up): the setup page.
-  // Otherwise: send people to the BreezeCheck website.
-  if (setupMode && server.client().localIP() == WiFi.softAPIP() && WiFi.status() != WL_CONNECTED) {
-    server.send_P(200, "text/html; charset=utf-8", WIFI_PAGE_HTML);
-  } else {
-    server.sendHeader("Location", websiteLink(), true);
-    server.send(302, "text/plain", "");
-  }
-}
-
-// Lists nearby WiFi networks
-void handleWifiScan() {
-  int n = WiFi.scanNetworks();
-  String j = "[";
-  for (int i = 0; i < n; i++) {
-    String s = WiFi.SSID(i);
-    if (s.length() == 0) continue;
-    bool dup = false;
-    for (int k = 0; k < i; k++) if (WiFi.SSID(k) == s) { dup = true; break; }
-    if (dup) continue;
-    wifi_auth_mode_t a = WiFi.encryptionType(i);
-    if (j.length() > 1) j += ",";
-    j += "{\"ssid\":\"" + jsonEscape(s) + "\",\"rssi\":" + String(WiFi.RSSI(i)) +
-         ",\"open\":" + String(a == WIFI_AUTH_OPEN ? "true" : "false") +
-         ",\"enterprise\":" + String(a == WIFI_AUTH_WPA2_ENTERPRISE ? "true" : "false") + "}";
-  }
-  j += "]";
-  WiFi.scanDelete();
-  server.send(200, "application/json", j);
-}
-
-// Starts connecting to the WiFi chosen on the setup page
-void handleWifiSave() {
-  String ssid = server.arg("ssid");
-  if (ssid.length() == 0 || ssid.length() > 32) { server.send(400, "text/plain", "Choose a WiFi network"); return; }
-  String user = server.arg("user");
-  user.trim();
-  server.send(200, "text/plain", "ok");
-  delay(100);
-  fromSetupPage = true;
-  startConnecting(ssid, user, server.arg("pass"));
-}
-
-// Setup page "Done" pressed: now switch BreezeCheck-Setup off, so the
-// laptop / phone goes back to its normal WiFi
-void handleWifiFinish() {
-  server.send(200, "text/plain", "ok");
-  if (connectState == 2) setupCloseAt = millis() + 1500UL;
-}
-
-void handleWifiStatus() {
-  String j = "{\"state\":" + String(connectState) +
-             ",\"ssid\":\"" + jsonEscape(pendingSsid) + "\"" +
-             ",\"url\":\"" + websiteLink() + "\"}";
-  server.send(200, "application/json", j);
-}
-
-// Phones and laptops check a few web addresses when joining a WiFi;
-// sending them to the setup page makes it pop up automatically.
-void handleNotFound() {
-  if (setupMode && server.client().localIP() == WiFi.softAPIP()) {
-    server.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/", true);
-    server.send(302, "text/plain", "");
-  } else {
-    server.send(404, "text/plain", "Not found");
-  }
-}
-
-// Finishes a connection started from the setup page
+// Finishes a connection started with "Connect ESP32 to WiFi" (USB)
 void manageWifi() {
-  if (setupMode) dnsServer.processNextRequest();
-  // Switch BreezeCheck-Setup off (after USB connecting, or after the setup
-  // page's Done button), so the laptop goes back to its normal WiFi
-  if (setupCloseAt && millis() > setupCloseAt && WiFi.status() == WL_CONNECTED) stopSetupMode();
-
   if (connectState != 1) return;
   if (WiFi.status() == WL_CONNECTED && WiFi.SSID() == pendingSsid) {
     connectState = 2;
-    // USB: switch BreezeCheck-Setup off by itself. Setup page: wait for its Done button.
-    if (setupMode && !fromSetupPage) setupCloseAt = millis() + 10000UL;
     Serial.println("BC:OK:" + deviceId + ":" + toHex(pendingSsid));
     Serial.println("Connected to " + pendingSsid + "! BreezeCheck website:");
     Serial.println("   " + websiteLink());
@@ -617,7 +505,7 @@ void manageWifi() {
 // ======================================================================
 
 // Website pressed "Disconnect": leave the WiFi, forget everything, and turn the
-// BreezeCheck-Setup WiFi back on so it can be connected again.
+// ESP32 ready to be connected again with "Connect ESP32 to WiFi".
 void disconnectSession() {
   disconnectAsked = false;
   if (mdnsStarted) { MDNS.end(); mdnsStarted = false; }
@@ -628,10 +516,9 @@ void disconnectSession() {
     mqtt.disconnect();
   }
   AC_temperature = NAN; AC_text = ""; Item_name = ""; ntfyDone = false; addedDevices = ""; acOn = true;
-  alertActive = false; connectState = 0; fromSetupPage = false; pendingSsid = ""; pendingPass = ""; pendingUser = "";
+  alertActive = false; connectState = 0; pendingSsid = ""; pendingPass = ""; pendingUser = "";
   WiFi.disconnect();
   delay(200);
-  startSetupMode();
 }
 
 // ----------------------------------------------------------------------
@@ -707,20 +594,11 @@ void setup() {
   mqtt.setBufferSize(4096);   // room for long Unicode names
   mqtt.setKeepAlive(15);
 
-  // WiFi is chosen on the setup page every time; nothing is remembered
+  // WiFi is chosen with "Connect ESP32 to WiFi" every time; nothing is remembered
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);   // reconnects by itself if the WiFi drops briefly
   WiFi.disconnect();
-  startSetupMode();              // turns on the BreezeCheck-Setup WiFi
-
-  server.on("/",                HTTP_GET,  handleRoot);
-  server.on("/api/wifi/scan",   HTTP_GET,  handleWifiScan);
-  server.on("/api/wifi/save",   HTTP_POST, handleWifiSave);
-  server.on("/api/wifi/status", HTTP_GET,  handleWifiStatus);
-  server.on("/api/wifi/finish", HTTP_POST, handleWifiFinish);
-  server.onNotFound(handleNotFound);
-  server.begin();
 
   readTemperature();
   Serial.println("BC:READY");
@@ -728,7 +606,6 @@ void setup() {
 
 void loop() {
   readSerial();
-  server.handleClient();
   readReedSwitch();
   readGps();
   manageWifi();
