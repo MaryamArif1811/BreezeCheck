@@ -118,7 +118,8 @@
   #wifiBody label.check input { width: auto; margin: 0; }
   .modalBox { min-height: 300px; animation: pop .5s ease-out; }
   .modalBox .body { padding-bottom: 150px; }
-  .btnRow { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .btnRow { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+  .btnRow button { height: 38px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }   /* both buttons the same height */
   .typeRow { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
   .typeRow button { background: #FFFFFF; color: var(--c); border: 3px solid var(--c); }
   .typeRow button.sel { background: var(--c); color: #FFFFFF; }
@@ -195,6 +196,7 @@
         </div>
         <p class="note" id="kindMsg"></p>
       </div>
+      <p class="err" id="addMsg"></p>
     </div>
     <div class="corner">
       <svg viewBox="0 0 64 64"><rect x="20" y="10" width="24" height="44" rx="5"/><line x1="29" y1="48" x2="35" y2="48"/><path d="M6 22a16 16 0 0 1 0 20"/><path d="M12 26a9 9 0 0 1 0 12"/><path d="M58 22a16 16 0 0 0 0 20"/><path d="M52 26a9 9 0 0 0 0 12"/></svg>
@@ -717,9 +719,18 @@ async function pickKind(k) {
   } catch (e) { setText("kindMsg", e.message); }
 }
 // "Can't find your device?": list of devices that have this website open
-function findDevices() { searchDevicesOnPage(); }
+function findDevices() { if (!offlineBlock()) searchDevicesOnPage(); }
+
+// Adding needs BreezeCheck online (the device is saved on the ESP32)
+function offlineBlock() {
+  if (client && client.connected && espOnline) { setText("addMsg", ""); return false; }
+  setText("addMsg", "BreezeCheck is offline - connect it first, then add a device.");
+  if (!deviceId) popEl(connectTarget());
+  return true;
+}
 
 async function searchDevices() {
+  if (offlineBlock()) return;
   showFind(true);   // only while the Bluetooth list or a pop-up is open
   if (navigator.bluetooth && navigator.bluetooth.requestDevice) {
     let dev;
