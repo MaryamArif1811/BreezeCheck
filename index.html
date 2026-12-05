@@ -853,7 +853,7 @@ function alertBox(m) { setText("conn", m); document.getElementById("conn").class
 async function saveAc() {
   unlockAudio();
   const e = document.getElementById("acErr"); e.textContent = "";
-  if (offlineBlock("acErr", "press Done")) return;
+  if (offlineBlock("acErr", "input your AC temperature")) return;
   // keep exactly what was typed (any number of decimals), minus leading zeros
   const v = document.getElementById("ac").value.trim().replace(/^(-?)0+(?=\d)/, "$1");
   if (!/^-?\d+(\.\d+)?$/.test(v)) { e.textContent = "Type the AC temperature as a number"; return; }
@@ -871,7 +871,7 @@ function countItem() {
 async function saveItem() {
   unlockAudio();
   const e = document.getElementById("itemErr"); e.textContent = "";
-  if (offlineBlock("itemErr", "press Done")) return;
+  if (offlineBlock("itemErr", "input the name of the item")) return;
   const v = document.getElementById("item").value.trim();
   if (!v || [...v].length > ITEM_MAX) { e.textContent = "Name must be 1-" + ITEM_MAX + " characters"; return; }
   try { await post({ item: v }); }
