@@ -164,6 +164,7 @@
   footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
   #connRow { width: min(560px, 92vw); display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: -12px 0 -4px; }
   #connRow #conn { margin: 0; width: auto; }
+  #conn { white-space: pre-line; }   /* line break in the long message */
   #usbBtn.usbOff { background: #b9b9c6; color: #FFFFFF; cursor: not-allowed; }   /* no ESP32 plugged in: does nothing */
   /* "Connect ESP32 to WiFi" always goes on the line under the message */
   #connRow:has(#usbBtn:not([hidden])) #conn { flex-basis: 100%; text-align: center; }
@@ -438,7 +439,7 @@ async function closeWifi() {
 // Quietly asks the ESP32 over USB (only if Chrome already has permission for its
 // port, i.e. "Connect ESP32 to WiFi" was used before). Checked when the page opens
 // and when you come back to this tab (e.g. after uploading in Arduino IDE).
-const LONG_MSG = "BreezeCheck is offline. Plug the ESP32 into this laptop, upload BreezeCheck.ino in Arduino IDE (board: ESP32 Dev Module, port: COM7, then click the → arrow at the top left), then come back here and connect it to WiFi.";
+const LONG_MSG = "BreezeCheck is offline. Plug the ESP32 into this laptop, upload BreezeCheck.ino in Arduino IDE (board: ESP32 Dev Module, port: COM7, then click the → arrow at the top left). You only need to do this once.\nAfter you have done this, come back here and connect it to WiFi.";
 const SHORT_MSG = "BreezeCheck is offline. Click Connect ESP32 to WiFi.";
 let checking = false;
 // "Connect ESP32 to WiFi" is grey while the ESP32 isn't plugged into this laptop.
