@@ -468,7 +468,10 @@ async function checkUploaded() {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUploaded(); });
 // ESP32 plugged in / unplugged (for ports Chrome already has permission for): update straight away
-if ("serial" in navigator) {
+if ("serial" in navigator && typeof navigator.serial.addEventListener === "function") {
+  // Chrome only reports USB plug / unplug to a page that has looked at its ports,
+  // so look once now (this asks nothing and shows nothing)
+  try { navigator.serial.getPorts().catch(() => {}); } catch (e) {}
   navigator.serial.addEventListener("connect", () => setTimeout(checkUploaded, 1200));   // give it a moment to start
   navigator.serial.addEventListener("disconnect", async ev => {
     const info = ev.target && ev.target.getInfo ? ev.target.getInfo() : {};
@@ -1038,11 +1041,30 @@ async function searchDevicesOnPage() {
 }
 function closeDevices() { document.getElementById("devModal").hidden = true; }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDevices(); });
-// Wi-Fi pop-up: Enter = Connect (when Connect is showing)
-document.getElementById("wifiModal").addEventListener("keydown", e => {
-  if (e.key !== "Enter") return;
-  const go = document.getElementById("wifiGo");
-  if (!go.hidden && !go.disabled) { e.preventDefault(); go.click(); }
+// Enter key:
+//  - in a pop-up: presses the blue button (Connect / Recheck); if only one
+//    button is showing (Close / Cancel), presses that one
+//  - on the steps: presses the main button of the step you're in (or the
+//    highlighted next step): Add a device / Add another, or Done
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  const modal = [...document.querySelectorAll(".modal")].find(m => !m.hidden);
+  if (modal) {
+    const a = document.activeElement;
+    if (a && a.tagName === "BUTTON" && modal.contains(a)) return;   // a button has focus: Enter presses it anyway
+    const btns = [...modal.querySelectorAll(".modalBtns button")].filter(b => !b.hidden && !b.disabled);
+    const blue = btns.find(b => !b.classList.contains("whiteBtn") && b.id !== "devCancel");
+    const pick = blue || (btns.length === 1 ? btns[0] : null);
+    if (pick) { e.preventDefault(); pick.click(); }
+    return;
+  }
+  // on the steps: Enter presses the step's main button (Add a device / Add another, or Done)
+  const a = document.activeElement;
+  if (a && (a.tagName === "BUTTON" || a.tagName === "A")) return;      // a button/link has focus: Enter presses it anyway
+  const box = boxes.find(b => b.contains(a)) || (current >= 0 ? boxes[current] : null);
+  const main = box && { b1: "addBtn", b2: "ntfyBtn", b3: "acDone", b4: "itemDone" }[box.id];
+  const btn = main && document.getElementById(main);
+  if (btn && !btn.hidden && btn.offsetParent) { e.preventDefault(); btn.click(); }
 });
 
 // ---- Box 2: ntfy ----

@@ -441,7 +441,10 @@ if (document.fonts) document.fonts.ready.then(equalize);
 startLink();
 
 // ESP32 unplugged from this laptop's USB: go to the disconnected page straight away
-if ("serial" in navigator) {
+if ("serial" in navigator && typeof navigator.serial.addEventListener === "function") {
+  // Chrome only reports USB plug / unplug to a page that has looked at its ports,
+  // so look once now (this asks nothing and shows nothing)
+  try { navigator.serial.getPorts().catch(() => {}); } catch (e) {}
   navigator.serial.addEventListener("disconnect", e => {
     const i = e.target && e.target.getInfo ? e.target.getInfo() : {};
     if (i.usbVendorId !== undefined && i.usbVendorId !== 0x1a86 && i.usbVendorId !== 0x10c4) return;   // not the ESP32
