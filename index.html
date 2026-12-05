@@ -33,6 +33,7 @@
     transition: background .4s, color .4s, border-color .4s;
   }
   .box.done { --c: #36731f; background: #d7faca; }
+  .box { overflow-wrap: anywhere; }
   .label { padding: 14px 34px 10px; font-size: 1.15rem; border-bottom: 4px solid var(--c); transition: border-color .4s; }
   .body { padding: 18px 34px 34px; padding-right: 145px; font-size: 1.2rem; line-height: 1.45; }
   .body p { margin: 0 0 12px; }
@@ -247,7 +248,7 @@
     <div class="label">Step 4</div>
     <div class="body">
       <div class="title">Input the name of the item you're placing the magnetic sensors on</div>
-      <input id="item" type="text" maxlength="40" placeholder="e.g. Bedroom window">
+      <input id="item" type="text" maxlength="200" placeholder="e.g. Bedroom window">
       <div class="err" id="itemErr"></div>
     </div>
     <div class="corner">

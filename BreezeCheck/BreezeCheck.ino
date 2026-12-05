@@ -344,8 +344,8 @@ void applySetting(const String& key, const String& value) {
     if (ok && digit) { AC_temperature = atof(v.c_str()); AC_text = v; }
   } else if (key == "item") {
     String v = value; v.trim();
-    // up to 40 characters on the website; emoji / Arabic etc. take up to 4 bytes each
-    if (v.length() > 0 && v.length() <= 200) Item_name = v;
+    // up to 200 characters on the website; emoji / Arabic etc. take up to 4 bytes each
+    if (v.length() > 0 && v.length() <= 800) Item_name = v;
   } else if (key == "acOn") {
     acOn = (value == "1");
     checkAlert();
@@ -355,7 +355,8 @@ void applySetting(const String& key, const String& value) {
     ntfyDone = (value == "1");
   } else if (key == "addDevice") {
     String v = value; v.replace(";", ",");
-    if (v.length() > 0 && v.length() <= 200 && addedDevices.indexOf(v) < 0) {
+    if (v.length() > 0 && v.length() <= 200 && addedDevices.indexOf(v) < 0 &&
+        addedDevices.length() + v.length() < 1500) {     // keeps the status message small enough
       if (addedDevices.length() > 0) addedDevices += ";";
       addedDevices += v;
     }
@@ -645,7 +646,7 @@ void setup() {
 
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onMqttMessage);
-  mqtt.setBufferSize(2048);   // room for long Unicode names
+  mqtt.setBufferSize(4096);   // room for long Unicode names
   mqtt.setKeepAlive(15);
 
   // WiFi is chosen on the setup page every time; nothing is remembered
