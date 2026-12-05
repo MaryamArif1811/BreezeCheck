@@ -148,10 +148,6 @@
       <span>Location</span><span id="lGps">-</span>
       <span>Updated</span><span id="lUpd"><span class="dot"></span><span id="lAgo">-</span></span>
     </div>
-    <div class="acRow">
-      <span id="acText">AC is on: BreezeCheck is watching</span>
-      <button id="acBtn" onclick="toggleAc()">Turn AC off</button>
-    </div>
   </section>
 
   <a class="btn nav" id="toSteps" href="index.html">&larr; Setup steps</a>
@@ -198,17 +194,6 @@ function useId() {
   history.replaceState(null, "", location.pathname + "?id=" + encodeURIComponent(v));   // ID in the address bar
   document.getElementById("idBox").hidden = true;
   startLink();
-}
-
-// AC on/off switch: off pauses the alerts
-async function toggleAc() {
-  if (!state) return;
-  const b = document.getElementById("acBtn");
-  b.disabled = true;
-  unlockAudio();
-  try { await post({ acOn: state.acOn === false ? "1" : "0" }); }
-  catch (e) { setText("conn", e.message); document.getElementById("conn").className = "off"; }
-  b.disabled = false;
 }
 
 // Disconnect: BreezeCheck leaves the WiFi and resets; then show the "disconnected" page
@@ -337,8 +322,6 @@ function render() {
     !acOn ? "Live sensing (paused: AC is off)" :
     alerting ? "⚠ " + state.item + " is open and the room is warming up!" :
     ready ? "Live sensing" : "Live sensing (finish steps 3 and 4 to start)");
-  setText("acText", acOn ? "AC is on: BreezeCheck is watching" : "AC is off: no alerts");
-  setText("acBtn", acOn ? "Turn AC off" : "Turn AC on");
   setText("lItem", state.item || "-");
   setText("lOpen", state.open ? "Open" : "Closed");
   setText("lRoom", state.room === null ? "reading..." :
