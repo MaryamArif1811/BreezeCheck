@@ -82,6 +82,8 @@
   }
   .row { display: flex; gap: 10px; align-items: center; }
   .row input { flex: 1; min-width: 0; }
+  #b3 .row > span, #b4 .row > span { flex: 0 0 58px; white-space: nowrap; }   /* same space after both boxes */
+  #itemCount { font-size: 14px; }
   .topic { font-family: Consolas, monospace; font-size: 1rem; }
   .err { color: #c00000; font-size: 1rem; min-height: 1.2em; margin-top: 6px; }
 
@@ -248,7 +250,10 @@
     <div class="label">Step 4</div>
     <div class="body">
       <div class="title">Input the name of the item you're placing the magnetic sensors on</div>
-      <input id="item" type="text" maxlength="200" placeholder="e.g. Bedroom window">
+      <div class="row">
+        <input id="item" type="text" placeholder="e.g. Bedroom window" oninput="countItem()">
+        <span id="itemCount">0/240</span>
+      </div>
       <div class="err" id="itemErr"></div>
     </div>
     <div class="corner">
@@ -618,11 +623,12 @@ function render() {
 
   // ESP32 restarted (settings reset): clear the inputs again
   if (filledInputs && state.ac === null && state.item === "" && !typing()) {
-    document.getElementById("ac").value = ""; document.getElementById("item").value = ""; filledInputs = false;
+    document.getElementById("ac").value = ""; document.getElementById("item").value = ""; countItem(); filledInputs = false;
   }
   if (!filledInputs) {
     if (state.ac !== null) document.getElementById("ac").value = state.acText || state.ac;
     document.getElementById("item").value = state.item;
+    countItem();
     filledInputs = true;
   }
 
@@ -809,11 +815,19 @@ async function saveAc() {
   try { await post({ ac: v }); }
   catch (x) { e.textContent = x.message; }
 }
+// Step 4 character counter (each emoji / letter counts as 1)
+const ITEM_MAX = 240;
+function countItem() {
+  const box = document.getElementById("item");
+  let chars = [...box.value];
+  if (chars.length > ITEM_MAX) { chars = chars.slice(0, ITEM_MAX); box.value = chars.join(""); }
+  setText("itemCount", chars.length + "/" + ITEM_MAX);
+}
 async function saveItem() {
   unlockAudio();
   const e = document.getElementById("itemErr"); e.textContent = "";
   const v = document.getElementById("item").value.trim();
-  if (!v || v.length > 200) { e.textContent = "Name must be 1-200 characters"; return; }
+  if (!v || [...v].length > ITEM_MAX) { e.textContent = "Name must be 1-" + ITEM_MAX + " characters"; return; }
   try { await post({ item: v }); }
   catch (x) { e.textContent = x.message; }
 }

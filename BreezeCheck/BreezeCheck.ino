@@ -344,8 +344,8 @@ void applySetting(const String& key, const String& value) {
     if (ok && digit) { AC_temperature = atof(v.c_str()); AC_text = v; }
   } else if (key == "item") {
     String v = value; v.trim();
-    // up to 200 characters on the website; emoji / Arabic etc. take up to 4 bytes each
-    if (v.length() > 0 && v.length() <= 800) Item_name = v;
+    // up to 240 characters on the website; emoji / Arabic etc. take up to 4 bytes each
+    if (v.length() > 0 && v.length() <= 960) Item_name = v;
   } else if (key == "acOn") {
     acOn = (value == "1");
     checkAlert();
