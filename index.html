@@ -719,7 +719,8 @@ window.addEventListener("resize", updateJump);
 function isDone(i) {
   if (!state) return false;
   // Step 2 is only fully done (green) once a device has also been added in Step 1
-  return [state.devices.length > 0, state.ntfyDone && state.devices.length > 0, state.ac !== null, state.item.length > 0][i];
+  // while a step is being edited (pencil) it is not "done" any more: white again until saved
+  return [state.devices.length > 0 && !editing, state.ntfyDone && state.devices.length > 0, state.ac !== null && !editing3, state.item.length > 0 && !editing4][i];
 }
 
 function render() {
@@ -865,6 +866,7 @@ function editDevice(d) {
   if (offlineBlock("addMsg", "edit a device")) return;
   editing = d;
   selectDevice(d.replace(/^(📱|💻) /, ""));
+  render();
 }
 // "Remove" next to an added device
 let b1Intro = "";
@@ -1055,10 +1057,10 @@ function showSaved() {
 }
 function editStep(which) {
   if (which === "ac") {
-    editing3 = true; showSaved();
+    editing3 = true; render();
     const b = document.getElementById("ac"); b.value = state.acText || state.ac; b.focus({ preventScroll: true });
   } else {
-    editing4 = true; showSaved();
+    editing4 = true; render();
     const b = document.getElementById("item"); b.value = state.item; countItem(); b.focus({ preventScroll: true });
   }
 }
