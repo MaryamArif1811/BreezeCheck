@@ -161,7 +161,7 @@
 <header><h1><span class="emoji">&#x2744;&#xFE0F;</span>BreezeCheck<span class="emoji">&#x2744;&#xFE0F;</span></h1></header>
 
 <main>
-  <div id="connRow"><p id="conn">Connecting to BreezeCheck...</p><button id="discBtn" onclick="disconnect()" hidden>Disconnect</button></div>
+  <div id="connRow"><p id="conn">Connecting to BreezeCheck...</p><button id="discBtn" onclick="disconnect()" hidden>Disconnect</button><button id="usbBtn" onclick="usbSetup()" hidden>Connect ESP32 to WiFi</button></div>
 
   <!-- Shown only if the page was opened without a BreezeCheck ID -->
   <section class="box" id="idBox" hidden>
@@ -169,8 +169,6 @@
     <div class="body">
       <div class="title">Enter your BreezeCheck ID</div>
       <p class="note">It's the part after ?id= in the link from the BreezeCheck-Setup "Connected" screen, and it's shown in Arduino's Serial Monitor. It looks like a1b2c3d4e5f6.</p>
-      <p class="note" id="usbLine">New setup? Plug the ESP32 into this computer and
-        <button id="usbBtn" class="usbBtn" onclick="usbSetup()">Connect ESP32 to WiFi</button></p>
       <div class="idRow"><input id="idInput" placeholder="BreezeCheck ID" autocapitalize="none"></div>
     </div>
     <div class="corner">
@@ -491,15 +489,16 @@ async function disconnect() {
   location.href = "disconnected.html";
 }
 
-if (!("serial" in navigator)) document.getElementById("usbLine").hidden = true;
 
 function startLink() {
   document.getElementById("discBtn").hidden = !deviceId;
   document.getElementById("toLive").href = liveLink();
+  // No ID in the link: same status line as when BreezeCheck is offline
+  document.getElementById("usbBtn").hidden = !!deviceId || !("serial" in navigator);
   if (!deviceId) {
-    document.getElementById("idBox").hidden = false;
     document.getElementById("discBtn").hidden = true;
-    setText("conn", "");
+    const e = document.getElementById("conn"); e.className = "off";
+    setText("conn", "BreezeCheck is offline - check that it's switched on and set up on WiFi. Please connect this device to BreezeCheck-Setup.");
     return;
   }
   base = "breezecheck/" + deviceId;
