@@ -813,7 +813,7 @@ async function saveItem() {
   unlockAudio();
   const e = document.getElementById("itemErr"); e.textContent = "";
   const v = document.getElementById("item").value.trim();
-  if (!v || v.length > 40) { e.textContent = "Name must be 1-40 characters"; return; }
+  if (!v || v.length > 200) { e.textContent = "Name must be 1-200 characters"; return; }
   try { await post({ item: v }); }
   catch (x) { e.textContent = x.message; }
 }
