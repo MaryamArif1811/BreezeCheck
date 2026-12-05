@@ -963,7 +963,7 @@ async function searchDevicesOnPage() {
     row.appendChild(span); row.appendChild(btn); c.appendChild(row);
   });
   const other = document.createElement("p"); other.className = "note";
-  other.textContent = "Not in the list? Check your device's WiFi settings."; c.appendChild(other);
+  other.textContent = "Not in the list? Check your device's WiFi settings. The device must be open as well."; c.appendChild(other);
   const msg = document.createElement("p"); msg.className = "note"; msg.id = "devMsg"; c.appendChild(msg);
   document.getElementById("devAgain").hidden = false;
 }
