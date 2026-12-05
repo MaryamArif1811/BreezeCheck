@@ -506,7 +506,6 @@ function startLink() {
     return;
   }
   base = "breezecheck/" + deviceId;
-  document.getElementById("topic").value = "breezecheck-" + deviceId;   // ntfy topic = breezecheck-<ID>
   showSubscribe();
   // Show the steps (and their animation) straight away, even before BreezeCheck answers
   if (!state) {
@@ -623,8 +622,7 @@ function render() {
     showSubscribe();
   }
 
-  const topicBox = document.getElementById("topic");
-  if (state.topic && topicBox.value !== state.topic) topicBox.value = state.topic;
+  showSubscribe();   // topic, message and buttons follow the device type
 
   // ESP32 restarted (settings reset): clear the inputs again
   if (filledInputs && state.ac === null && state.item === "" && !typing()) {
@@ -807,11 +805,14 @@ function addedKind() {
 }
 function showSubscribe() {
   const kind = addedKind();
-  // No device type yet: no Copy / Subscribe button until one is chosen in Step 1
-  document.getElementById("subNote").innerHTML = kind === "phone"
-    ? "On your phone or tablet, open ntfy, tap <b>+</b> and type or paste this topic:"
-    : kind === "computer" ? "Tap <b>Subscribe</b> to open ntfy in the browser:"
-    : "Add a device in Step 1 first. This is your topic:";
+  // No device type yet: no message, no topic (just "...") and no Copy / Subscribe button
+  const note = document.getElementById("subNote");
+  note.hidden = !kind;
+  note.innerHTML = kind === "phone"
+    ? "Open ntfy, tap <b>+</b>, paste this topic and tap <b>Subscribe</b>:"
+    : "Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):";
+  const topic = (state && state.topic) || (deviceId ? "breezecheck-" + deviceId : "");
+  document.getElementById("topic").value = kind && topic ? topic : "...";   // ntfy topic = breezecheck-<ID>
   document.getElementById("subBtn").hidden = kind !== "computer" || !deviceId;
   document.getElementById("copyBtn").hidden = kind !== "phone";
 }
