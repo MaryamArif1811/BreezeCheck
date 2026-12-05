@@ -132,6 +132,11 @@
   .nameRow { display: flex; gap: 10px; align-items: center; }
   .nameRow input { flex: 1; min-width: 0; height: 38px; padding: 0 16px; }
   .whiteBtn, #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
+  /* added devices, each with a white "Remove" button (blue outline; green once Step 1 is done) */
+  .addedRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+  .addedRow p { margin: 0; overflow-wrap: anywhere; }
+  .rowBtns { display: flex; gap: 8px; flex: none; }
+  .rmBtn { background: #FFFFFF !important; color: var(--c) !important; border: 3px solid var(--c); height: 34px; padding: 0 14px; flex: none; }
 
   /* Bar that points to the current step when it's scrolled out of view */
   #jump { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: flex; justify-content: center;
@@ -502,8 +507,16 @@ function liveLink() { return "live.html?id=" + encodeURIComponent(deviceId); }
 async function disconnect() {
   if (!confirm("Disconnect BreezeCheck?\n\nIt will leave the WiFi and stop watching until you connect it to the WiFi again.")) return;
   leaving = true;
-  try { await post({ disconnect: "1" }); } catch (e) {}
-  try { if (client) client.end(true); } catch (e) {}
+  // show straight away that it's working
+  const btn = document.getElementById("discBtn"); btn.disabled = true; btn.textContent = "Disconnecting...";
+  const e = document.getElementById("conn"); e.className = "off"; e.textContent = "Disconnecting BreezeCheck...";
+  // Send "disconnect" so it can't get lost, then wait (up to 5 s) until
+  // BreezeCheck says it has gone offline, before leaving this page
+  if (client && client.connected) {
+    await new Promise(r => { client.publish(base + "/set", "disconnect=1", { qos: 1 }, () => r()); setTimeout(r, 3000); });
+    for (let i = 0; i < 16 && espOnline; i++) await new Promise(r => setTimeout(r, 250));
+  }
+  try { if (client) client.end(false); } catch (e) {}
   location.href = "disconnected.html";
 }
 
@@ -560,6 +573,7 @@ function sayHello() {
 }
 
 function updateConn() {
+  if (leaving) return;   // keep showing "Disconnecting..."
   const e = document.getElementById("conn");
   const fresh = Date.now() - lastStatusAt < 15000;
   if (!client || !client.connected) { e.className = "off"; setText("conn", "Connecting to the internet..."); }
@@ -622,7 +636,7 @@ equalize();
 // Only change text when it actually changed (avoids flicker)
 function setText(id, t) { const e = document.getElementById(id); if (e.textContent !== t) e.textContent = t; }
 function typing() { const a = document.activeElement; return a && a.tagName === "INPUT"; }
-let lastDevices = null, lastGps = null, needEqualize = true;
+let lastDevices = null, lastGps = null, needEqualize = true, hadValues = false;
 
 // Scroll to a box, enlarge it, then back to normal size (never while typing)
 function spotlight(i) {
@@ -675,25 +689,39 @@ function render() {
     lastDevices = state.devices;
     needEqualize = true;
     const c = document.getElementById("b1content");
+    if (!b1Intro) b1Intro = c.innerHTML;
     if (state.devices.length > 0) {
       c.innerHTML = "";
       state.devices.split(";").forEach(d => {
-        const p = document.createElement("p"); p.textContent = "Added: " + d; c.appendChild(p);
+        const row = document.createElement("div"); row.className = "addedRow";
+        const p = document.createElement("p"); p.textContent = "Added: " + d;
+        const ed = document.createElement("button"); ed.className = "rmBtn"; ed.textContent = "Edit";
+        ed.onclick = () => editDevice(d);
+        const rm = document.createElement("button"); rm.className = "rmBtn"; rm.textContent = "Remove";
+        rm.onclick = () => removeDevice(d, rm);
+        const btns = document.createElement("span"); btns.className = "rowBtns"; btns.appendChild(ed); btns.appendChild(rm);
+        row.appendChild(p); row.appendChild(btns); c.appendChild(row);
       });
       document.getElementById("addBtn").textContent = "Add another";
+    } else {
+      c.innerHTML = b1Intro;                                   // back to the instructions
+      document.getElementById("addBtn").textContent = "Add a device";
     }
     showSubscribe();
   }
 
   showSubscribe();   // topic, message and buttons follow the device type
 
-  // ESP32 restarted (settings reset): clear the inputs again
-  if (filledInputs && state.ac === null && state.item === "" && !typing()) {
-    document.getElementById("ac").value = ""; document.getElementById("item").value = ""; countItem(); filledInputs = false;
-  }
-  if (!filledInputs) {
-    if (state.ac !== null) document.getElementById("ac").value = state.acText || state.ac;
-    document.getElementById("item").value = state.item;
+  // Boxes 3 and 4 keep what you typed (and stay editable). They are only
+  // cleared when BreezeCheck really restarted: it HAD saved values and now has none.
+  const acBox = document.getElementById("ac"), itemBox = document.getElementById("item");
+  const hasValues = state.ac !== null || state.item !== "";
+  if (hadValues && !hasValues) { acBox.value = ""; itemBox.value = ""; countItem(); filledInputs = false; }
+  hadValues = hasValues;
+  // Fill in saved values once (e.g. after opening the page), without overwriting typing
+  if (!filledInputs && hasValues) {
+    if (state.ac !== null && acBox.value === "") acBox.value = state.acText || state.ac;
+    if (state.item && itemBox.value === "") itemBox.value = state.item;
     countItem();
     filledInputs = true;
   }
@@ -750,6 +778,21 @@ function liveClick(e) {
 // After a device is selected, Step 1 asks phone/tablet or computer,
 // then adds it as "📱 name" or "💻 name" (Step 2 uses this for Copy or Subscribe)
 let pending = "";
+// "Edit" next to an added device: choose Phone / tablet or Computer again
+let editing = "";
+function editDevice(d) {
+  if (offlineBlock("addMsg", "edit a device")) return;
+  editing = d;
+  selectDevice(d.replace(/^(📱|💻) /, ""));
+}
+// "Remove" next to an added device
+let b1Intro = "";
+async function removeDevice(name, btn) {
+  if (offlineBlock("addMsg", "remove a device")) return;
+  btn.disabled = true;
+  try { await post({ removeDevice: name }); lastDevices = null; render(); }
+  catch (e) { btn.disabled = false; setText("addMsg", e.message); }
+}
 function selectDevice(name) {
   closeDevices();
   pending = name;
@@ -765,8 +808,9 @@ async function pickKind(k) {
   document.getElementById("tPhone").classList.toggle("sel", k === "📱");
   document.getElementById("tComp").classList.toggle("sel", k === "💻");
   try {
+    if (editing && editing !== k + " " + pending) await post({ removeDevice: editing });
     await post({ addDevice: k + " " + pending });
-    pending = "";
+    pending = ""; editing = "";
     document.getElementById("kindBlock").hidden = true;
     lastDevices = null; render(); equalize();
   } catch (e) { setText("kindMsg", e.message); }
@@ -838,10 +882,12 @@ function subscribeTopic() {
   window.open(isAndroid && addedKind() !== "computer" ? "ntfy://ntfy.sh/" + topic : "https://ntfy.sh/" + topic, "_blank");
 }
 // Last device added in Step 1: "computer", "phone" or "" (not known)
+// Kinds of the devices added in Step 1: "phone", "computer", "both" or "" (none yet)
 function addedKind() {
   if (!state || !state.devices) return "";
-  const last = state.devices.split(";").pop();
-  return last.startsWith("💻") ? "computer" : last.startsWith("📱") ? "phone" : "";
+  const list = state.devices.split(";");
+  const phone = list.some(d => d.startsWith("📱")), comp = list.some(d => d.startsWith("💻"));
+  return phone && comp ? "both" : phone ? "phone" : comp ? "computer" : "";
 }
 function showSubscribe() {
   const kind = addedKind();
@@ -852,11 +898,13 @@ function showSubscribe() {
   document.querySelector("#b2 .topicRow").hidden = !kind;     // topic box + Copy / Subscribe
   note.innerHTML = kind === "phone"
     ? "Open ntfy, tap <b>+</b>, paste this topic and tap <b>Subscribe</b>:"
+    : kind === "both"
+    ? "On a phone or tablet: open ntfy, tap <b>+</b>, paste this topic and tap <b>Subscribe</b>. On a computer: tap <b>Subscribe</b>:"
     : "Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):";
   const topic = (state && state.topic) || (deviceId ? "breezecheck-" + deviceId : "");
   document.getElementById("topic").value = kind && topic ? topic : "...";   // ntfy topic = breezecheck-<ID>
-  document.getElementById("subBtn").hidden = kind !== "computer" || !deviceId;
-  document.getElementById("copyBtn").hidden = kind !== "phone";
+  document.getElementById("subBtn").hidden = !(kind === "computer" || kind === "both") || !deviceId;
+  document.getElementById("copyBtn").hidden = !(kind === "phone" || kind === "both");
 }
 
 function copyTopic() {

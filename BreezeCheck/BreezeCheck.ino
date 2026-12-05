@@ -342,6 +342,18 @@ void applySetting(const String& key, const String& value) {
   } else if (key == "acOn") {
     acOn = (value == "1");
     checkAlert();
+  } else if (key == "removeDevice") {
+    // take one device out of the ";"-separated list
+    String left = "";
+    int start = 0;
+    while (start <= (int)addedDevices.length()) {
+      int end = addedDevices.indexOf(';', start);
+      if (end < 0) end = addedDevices.length();
+      String one = addedDevices.substring(start, end);
+      if (one.length() && one != value) left += (left.length() ? ";" : "") + one;
+      start = end + 1;
+    }
+    addedDevices = left;
   } else if (key == "findDevices") {
     findAsked = true;
   } else if (key == "disconnect") {
@@ -377,7 +389,7 @@ void manageMqtt() {
     if (mqtt.connect(clientId.c_str(), willTopic.c_str(), 0, true, "0")) {
       Serial.println("Linked to the BreezeCheck website.");
       mqtt.publish(willTopic.c_str(), "1", true);
-      mqtt.subscribe((mqttBase + "/set").c_str());
+      mqtt.subscribe((mqttBase + "/set").c_str(), 1);   // 1 = settings (like Disconnect) are not lost
       statusChanged = true;
     } else {
       Serial.printf("Website link failed (%d), retrying...\n", mqtt.state());
@@ -514,7 +526,7 @@ void disconnectSession() {
   }
   AC_temperature = NAN; AC_text = ""; Item_name = ""; ntfyDone = false; addedDevices = ""; acOn = true;
   alertActive = false; connectState = 0; pendingSsid = ""; pendingPass = ""; pendingUser = "";
-  WiFi.disconnect();
+  WiFi.disconnect(false, true);   // leave the WiFi AND forget it, so it can't rejoin by itself
   delay(200);
 }
 

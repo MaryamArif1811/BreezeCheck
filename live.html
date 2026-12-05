@@ -107,6 +107,10 @@
   #live .grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; }
   #live.alert { border-color: #c00000; color: #c00000; animation: flash 1s infinite; }
   @keyframes flash { 50% { background: #ffe1e1; } }
+  /* "Updated 2 s ago" with a dot that blinks on every new reading */
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 7px; opacity: .25; }
+  .dot.blink { animation: blink 1s ease-out; }
+  @keyframes blink { 0% { opacity: 1; transform: scale(1.5); } 100% { opacity: .25; transform: scale(1); } }
 </style>
 </head>
 <body>
@@ -139,6 +143,7 @@
       <span>AC</span><span id="lAc">-</span>
       <span>Difference</span><span id="lDiff">-</span>
       <span>Location</span><span id="lGps">-</span>
+      <span>Updated</span><span id="lUpd"><span class="dot"></span><span id="lAgo">-</span></span>
     </div>
     <div class="acRow">
       <span id="acText">AC is on: BreezeCheck is watching</span>
@@ -207,8 +212,16 @@ async function toggleAc() {
 async function disconnect() {
   if (!confirm("Disconnect BreezeCheck?\n\nIt will leave the WiFi and stop watching until you connect it to the WiFi again.")) return;
   leaving = true;
-  try { await post({ disconnect: "1" }); } catch (e) {}
-  try { if (client) client.end(true); } catch (e) {}
+  // show straight away that it's working
+  const btn = document.getElementById("discBtn"); btn.disabled = true; btn.textContent = "Disconnecting...";
+  const e = document.getElementById("conn"); e.className = "off"; e.textContent = "Disconnecting BreezeCheck...";
+  // Send "disconnect" so it can't get lost, then wait (up to 5 s) until
+  // BreezeCheck says it has gone offline, before leaving this page
+  if (client && client.connected) {
+    await new Promise(r => { client.publish(base + "/set", "disconnect=1", { qos: 1 }, () => r()); setTimeout(r, 3000); });
+    for (let i = 0; i < 16 && espOnline; i++) await new Promise(r => setTimeout(r, 250));
+  }
+  try { if (client) client.end(false); } catch (e) {}
   location.href = "disconnected.html";
 }
 
@@ -234,7 +247,7 @@ function startLink() {
   client.on("message", (topic, payload) => {
     const msg = payload.toString();
     if (topic === base + "/status") {
-      try { state = JSON.parse(msg); lastStatusAt = Date.now(); espOnline = true; render(); } catch (e) {}
+      try { state = JSON.parse(msg); lastStatusAt = Date.now(); espOnline = true; render(); blinkDot(); } catch (e) {}
     } else if (topic === base + "/online") {
       espOnline = msg === "1";
     } else if (topic === base + "/hello") {
@@ -244,6 +257,7 @@ function startLink() {
   });
   setInterval(sayHello, 5000);
   setInterval(updateConn, 2000);
+  setInterval(showAgo, 1000);
 }
 
 function sayHello() {
@@ -251,6 +265,7 @@ function sayHello() {
 }
 
 function updateConn() {
+  if (leaving) return;   // keep showing "Disconnecting..."
   const e = document.getElementById("conn");
   const fresh = Date.now() - lastStatusAt < 15000;
   if (!client || !client.connected) { e.className = "off"; setText("conn", "Connecting to the internet..."); }
@@ -291,6 +306,13 @@ function isDone(i) {
   return [state.devices.length > 0, state.ntfyDone, state.ac !== null, state.item.length > 0][i];
 }
 
+// Shows how long ago the last reading arrived, so you can see it is live
+function blinkDot() { const d = document.querySelector("#lUpd .dot"); d.classList.remove("blink"); void d.offsetWidth; d.classList.add("blink"); showAgo(); }
+function showAgo() {
+  if (!lastStatusAt) return;
+  const s = Math.round((Date.now() - lastStatusAt) / 1000);
+  setText("lAgo", s <= 1 ? "just now" : s + " s ago");
+}
 function render() {
   if (!state) return;
   // Live panel
