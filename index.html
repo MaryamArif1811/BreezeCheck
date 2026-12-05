@@ -718,7 +718,8 @@ window.addEventListener("resize", updateJump);
 
 function isDone(i) {
   if (!state) return false;
-  return [state.devices.length > 0, state.ntfyDone, state.ac !== null, state.item.length > 0][i];
+  // Step 2 is only fully done (green) once a device has also been added in Step 1
+  return [state.devices.length > 0, state.ntfyDone && state.devices.length > 0, state.ac !== null, state.item.length > 0][i];
 }
 
 function render() {
@@ -998,9 +999,12 @@ function copyTopic() {
 let ntfyPending = false;
 function showNtfyPending() {
   const b = document.getElementById("b2");
-  const on = ntfyPending && !(state && state.ntfyDone);
-  b.classList.toggle("pending", on);
-  document.getElementById("ntfyPend").hidden = !on;
+  const saved = !!(state && state.ntfyDone);
+  const noDevice = !(state && state.devices.length > 0);
+  const waitingToSave = ntfyPending && !saved;              // pressed Done while offline
+  // greenish-yellow: Done pressed, but not saved yet or no device added yet
+  b.classList.toggle("pending", waitingToSave || (saved && noDevice));
+  document.getElementById("ntfyPend").hidden = !waitingToSave;   // the "Done! ... offline" note
 }
 async function ntfyDone() {
   unlockAudio();
