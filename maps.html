@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BreezeCheck - Open in Maps</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #FFFFFF; }
+  body { font-family: Corbel, "Segoe UI", Candara, sans-serif; color: #160694; min-height: 100vh; display: flex; flex-direction: column; }
+  header { width: 100%; background: #160694; height: 96px; display: flex; align-items: center; justify-content: center; }
+  header h1 { margin: 0; color: #FFFFFF; font-family: Corbel, "Segoe UI", sans-serif; font-weight: bold; font-size: 2.6rem; letter-spacing: .5px; }
+  .emoji { font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-weight: normal; }
+  main { flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; padding: 40px 16px 60px; font-size: 1.2rem; text-align: center; }
+  main a { color: #160694; }
+  footer { width: 100%; text-align: center; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
+</style>
+</head>
+<body>
+<header><h1><span class="emoji">&#x2744;&#xFE0F;</span>BreezeCheck<span class="emoji">&#x2744;&#xFE0F;</span></h1></header>
+<main>
+  <p>Opening Maps...</p>
+  <p id="alt"></p>
+</main>
+<footer><span class="emoji">&#x2744;&#xFE0F;</span> Made by Maryam Arif Year 8A <span class="emoji">&#x2744;&#xFE0F;</span></footer>
+<script>
+// "Open in Maps" from the BreezeCheck notification: maps.html?q=<latitude>,<longitude>
+// Opens the device's own maps app; if there isn't one, Google Maps on the web.
+const q = (new URLSearchParams(location.search).get("q") || "").trim();
+const google = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+const alt = document.getElementById("alt");
+if (q) {
+  const a = document.createElement("a"); a.href = google; a.textContent = "Open in Google Maps instead";
+  alt.appendChild(a);
+}
+const ua = navigator.userAgent;
+const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);   // iPads say "Macintosh"
+const mac = /Macintosh/.test(ua) && !ios;
+const android = /Android/.test(ua);
+if (!q) {
+  location.replace("index.html");
+} else if (android) {
+  // the phone's default maps app; Google Maps on the web if it has none
+  location.href = "intent:" + q + "?q=" + encodeURIComponent(q) + "#Intent;scheme=geo;S.browser_fallback_url=" + encodeURIComponent(google) + ";end";
+} else if (ios) {
+  // Apple Maps; if it didn't open (app deleted), Google Maps on the web
+  location.href = "maps://?q=" + encodeURIComponent(q);
+  setTimeout(() => { if (!document.hidden) location.replace(google); }, 1500);
+} else if (mac) {
+  location.href = "maps://?q=" + encodeURIComponent(q);   // Apple Maps (the link above is there if wanted)
+} else {
+  location.replace(google);   // computers without a maps app
+}
+</script>
+</body>
+</html>

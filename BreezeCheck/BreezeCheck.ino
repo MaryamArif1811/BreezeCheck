@@ -48,7 +48,7 @@
 
 // ---- The BreezeCheck website ----
 const char* WEBSITE_URL = "https://maryamarif1811.github.io/BreezeCheck/";
-const int   CODE_VERSION = 10;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
+const int   CODE_VERSION = 11;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
 
 // ---- Message service linking the ESP32 and the website ----
 const char* MQTT_HOST = "broker.hivemq.com";
@@ -167,7 +167,8 @@ bool sendNtfy(const String& title, const String& message,
   String where = haveLocation ? GPS_location : approxLocation;   // exact, or approximate
   if (mapsButton && where.length()) {
     String q = where; q.replace(",", "%2C");   // a plain comma would break ntfy's "Actions" list (error 400)
-    String maps = "https://www.google.com/maps/search/?api=1&query=" + q;
+    // BreezeCheck's maps page opens the device's own maps app (Google Maps on the web if none)
+    String maps = String(WEBSITE_URL) + "maps.html?q=" + q;
     http.addHeader("Click", maps);    // tapping the notification opens Maps
     http.addHeader("Actions", "view, Open in Maps, " + maps);
   }
@@ -263,15 +264,7 @@ void checkAlert() {
 
   if (shouldAlert) {
     if (!alertActive || millis() - lastAlertSent >= REMIND_EVERY_MS) {
-      float diff = roomTemperature - (float)AC_temperature;
-      String msg = Item_name + " is open\n";
-      msg += "Room is " + String(roomTemperature, 1) + "°C, " +
-             String(diff, 1) + "°C warmer than the AC (" +
-             AC_text + "°C).";
-      if (!haveLocation) {
-        msg += "\nGPS location not found.";
-        if (approxPlace.length()) msg += " Approximate location: " + approxPlace;
-      }
+      String msg = Item_name + " is open and the room is warming up";
 
       if (!alertActive) { alertActive = true; publishStatus(); }   // website first, then the (slower) notification
       bool ok = sendNtfy("BreezeCheck alert", msg, "high", "warning,snowflake", true);
