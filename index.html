@@ -427,7 +427,11 @@ function wifiShow(html, goText, goFn) {
   go.hidden = !goText; go.disabled = false;
   if (goText) { go.textContent = goText; go.onclick = goFn; }
 }
-async function closeWifi() { document.getElementById("wifiModal").hidden = true; if (sPort) await sClose(); }
+async function closeWifi() {
+  document.getElementById("wifiModal").hidden = true;
+  if (sPort) await sClose();
+  checkUploaded();   // not connected: check again which message to show (e.g. ESP32 unplugged meanwhile)
+}
 
 // ---- Not connected yet: is the latest BreezeCheck.ino uploaded? ----
 // Quietly asks the ESP32 over USB (only if Chrome already has permission for its
@@ -466,8 +470,14 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) chec
 // ESP32 plugged in / unplugged (for ports Chrome already has permission for): update straight away
 if ("serial" in navigator) {
   navigator.serial.addEventListener("connect", () => setTimeout(checkUploaded, 1200));   // give it a moment to start
-  navigator.serial.addEventListener("disconnect", () => {
-    if (!deviceId && !sPort) { document.getElementById("conn").className = "off"; setText("conn", LONG_MSG); }
+  navigator.serial.addEventListener("disconnect", async () => {
+    if (deviceId) return;
+    // unplugged while the Wi-Fi pop-up was using it: stop and say so
+    if (sPort && !checking && !document.getElementById("wifiModal").hidden) {
+      await sClose();
+      wifiShow('<div class="title">ESP32 unplugged</div><p class="note">Plug the ESP32 back in, then click Connect ESP32 to WiFi again.</p>');
+    }
+    document.getElementById("conn").className = "off"; setText("conn", LONG_MSG);
   });
 }
 window.addEventListener("focus", () => checkUploaded());
