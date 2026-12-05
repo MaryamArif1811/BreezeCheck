@@ -136,9 +136,13 @@
   .nameRow input { flex: 1; min-width: 0; height: 38px; padding: 0 16px; }
   .whiteBtn, #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
   /* added devices, each with a white "Remove" button (blue outline; green once Step 1 is done) */
-  .addedRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+  .addedRow { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 8px; }
   .addedRow p { margin: 0; overflow-wrap: anywhere; }
-  .rowBtns { display: flex; gap: 8px; flex: none; }
+  .rowBtns { display: flex; gap: 4px; flex: none; }
+  /* pencil (edit) and cross (remove) next to each added device */
+  .iconBtn { background: none !important; border: none; padding: 4px; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; }
+  .iconBtn svg { width: 22px; height: 22px; fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; }
+  .iconBtn:hover { background: rgba(22, 6, 148, .08) !important; }
   .rmBtn { background: #FFFFFF !important; color: var(--c) !important; border: 3px solid var(--c); height: 34px; padding: 0 14px; flex: none; }
 
   /* Bar that points to the current step when it's scrolled out of view */
@@ -256,11 +260,12 @@
         <input id="ac" type="number" inputmode="decimal" step="any" placeholder="e.g. 24.5">
         <span>°C</span>
       </div>
+      <div class="addedRow" id="acSaved" hidden><p>Saved: <span id="acShow"></span> °C</p><span class="rowBtns"><button class="iconBtn" title="Edit" aria-label="Edit AC temperature" onclick="editStep('ac')"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></span></div>
       <div class="err" id="acErr"></div>
     </div>
     <div class="corner">
       <svg viewBox="-5 0 64 64"><path d="M26 38V12a6 6 0 0 1 12 0v26a10 10 0 1 1-12 0z"/><line x1="32" y1="22" x2="32" y2="42"/><line x1="44" y1="14" x2="50" y2="14"/><line x1="44" y1="22" x2="50" y2="22"/><line x1="44" y1="30" x2="50" y2="30"/></svg>
-      <button onclick="saveAc()">Done</button>
+      <button onclick="saveAc()" id="acDone">Done</button>
     </div>
   </section>
 
@@ -273,11 +278,12 @@
         <input id="item" type="text" placeholder="e.g. Bedroom window" oninput="countItem()">
         <span id="itemCount">0/240</span>
       </div>
+      <div class="addedRow" id="itemSaved" hidden><p>Saved: <span id="itemShow"></span></p><span class="rowBtns"><button class="iconBtn" title="Edit" aria-label="Edit item name" onclick="editStep('item')"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button></span></div>
       <div class="err" id="itemErr"></div>
     </div>
     <div class="corner">
       <svg viewBox="-3 0 64 64"><rect x="6" y="10" width="34" height="44" rx="2"/><line x1="23" y1="10" x2="23" y2="54"/><line x1="6" y1="32" x2="40" y2="32"/><rect x="45" y="22" width="6" height="18" rx="1.5"/><rect x="54" y="22" width="6" height="18" rx="1.5"/></svg>
-      <button onclick="saveItem()">Done</button>
+      <button onclick="saveItem()" id="itemDone">Done</button>
     </div>
   </section>
 
@@ -686,6 +692,7 @@ function render() {
   boxes.forEach((b, i) => b.classList.toggle("done", isDone(i)));
   showNtfyPending();
   sendNtfyPending();
+  showSaved();
 
   // Box 1 content
   if (!searching && state.devices !== lastDevices) {
@@ -698,9 +705,11 @@ function render() {
       state.devices.split(";").forEach(d => {
         const row = document.createElement("div"); row.className = "addedRow";
         const p = document.createElement("p"); p.textContent = "Added: " + d;
-        const ed = document.createElement("button"); ed.className = "rmBtn"; ed.textContent = "Edit";
+        const ed = document.createElement("button"); ed.className = "iconBtn"; ed.title = "Edit"; ed.setAttribute("aria-label", "Edit " + d);
+        ed.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
         ed.onclick = () => editDevice(d);
-        const rm = document.createElement("button"); rm.className = "rmBtn"; rm.textContent = "Remove";
+        const rm = document.createElement("button"); rm.className = "iconBtn"; rm.title = "Remove"; rm.setAttribute("aria-label", "Remove " + d);
+        rm.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         rm.onclick = () => removeDevice(d, rm);
         const btns = document.createElement("span"); btns.className = "rowBtns"; btns.appendChild(ed); btns.appendChild(rm);
         row.appendChild(p); row.appendChild(btns); c.appendChild(row);
@@ -939,6 +948,29 @@ async function sendNtfyPending() {
 }
 
 // ---- Box 3 & 4 ----
+// Steps 3 and 4: after Done, show what was saved with a pencil to change it
+let editing3 = false, editing4 = false;
+function showSaved() {
+  if (!state) return;
+  const acSaved = state.ac !== null && !editing3, itemSaved = state.item !== "" && !editing4;
+  document.querySelector("#b3 .row").hidden = acSaved;
+  document.getElementById("acDone").hidden = acSaved;
+  document.getElementById("acSaved").hidden = !acSaved;
+  if (acSaved) setText("acShow", String(state.acText || state.ac));
+  document.querySelector("#b4 .row").hidden = itemSaved;
+  document.getElementById("itemDone").hidden = itemSaved;
+  document.getElementById("itemSaved").hidden = !itemSaved;
+  if (itemSaved) setText("itemShow", state.item);
+}
+function editStep(which) {
+  if (which === "ac") {
+    editing3 = true; showSaved();
+    const b = document.getElementById("ac"); b.value = state.acText || state.ac; b.focus();
+  } else {
+    editing4 = true; showSaved();
+    const b = document.getElementById("item"); b.value = state.item; countItem(); b.focus();
+  }
+}
 async function saveAc() {
   unlockAudio();
   const e = document.getElementById("acErr"); e.textContent = "";
@@ -946,7 +978,7 @@ async function saveAc() {
   // keep exactly what was typed (any number of decimals), minus leading zeros
   const v = document.getElementById("ac").value.trim().replace(/^(-?)0+(?=\d)/, "$1");
   if (!/^-?\d+(\.\d+)?$/.test(v)) { e.textContent = "Type the AC temperature as a number"; return; }
-  try { await post({ ac: v }); }
+  try { await post({ ac: v }); editing3 = false; showSaved(); }
   catch (x) { e.textContent = x.message; }
 }
 // Step 4 character counter (each emoji / letter counts as 1)
@@ -963,7 +995,7 @@ async function saveItem() {
   if (offlineBlock("itemErr", "input the name of the item")) return;
   const v = document.getElementById("item").value.trim();
   if (!v || [...v].length > ITEM_MAX) { e.textContent = "Name must be 1-" + ITEM_MAX + " characters"; return; }
-  try { await post({ item: v }); }
+  try { await post({ item: v }); editing4 = false; showSaved(); }
   catch (x) { e.textContent = x.message; }
 }
 
