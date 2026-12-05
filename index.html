@@ -718,9 +718,10 @@ window.addEventListener("resize", updateJump);
 
 function isDone(i) {
   if (!state) return false;
-  // Step 2 is only fully done (green) once a device has also been added in Step 1
+  // each box's colour depends only on that box
   // while a step is being edited (pencil) it is not "done" any more: white again until saved
-  return [state.devices.length > 0 && !editing, state.ntfyDone && state.devices.length > 0, state.ac !== null && !editing3, state.item.length > 0 && !editing4][i];
+  // Step 1 is white while a device is being edited or added (until its type is chosen)
+  return [state.devices.length > 0 && !editing && !pending, state.ntfyDone, state.ac !== null && !editing3, state.item.length > 0 && !editing4][i];
 }
 
 function render() {
@@ -891,6 +892,7 @@ function selectDevice(name, isMe) {
   document.getElementById("tComp").classList.remove("sel");
   document.getElementById("kindBlock").hidden = false;
   needEqualize = true; equalize();
+  render();
 }
 async function pickKind(k) {
   if (!pending) return;
@@ -1019,10 +1021,9 @@ let ntfyPending = false;
 function showNtfyPending() {
   const b = document.getElementById("b2");
   const saved = !!(state && state.ntfyDone);
-  const noDevice = !(state && state.devices.length > 0);
   const waitingToSave = ntfyPending && !saved;              // pressed Done while offline
-  // greenish-yellow: Done pressed, but not saved yet or no device added yet
-  b.classList.toggle("pending", waitingToSave || (saved && noDevice));
+  // greenish-yellow: Done pressed while offline, not saved on BreezeCheck yet
+  b.classList.toggle("pending", waitingToSave);
   document.getElementById("ntfyPend").hidden = !waitingToSave;   // the "Done! ... offline" note
 }
 async function ntfyDone() {
