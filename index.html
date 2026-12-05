@@ -97,6 +97,8 @@
   /* Enlarge, then back to normal */
   @keyframes pop { 0% { transform: scale(1); } 45% { transform: scale(1.07); } 100% { transform: scale(1); } }
   .pop { animation: pop 1s ease-in-out; }
+  #usbBtn.pop { animation: popBig 1s ease-in-out; }
+  @keyframes popBig { 0% { transform: scale(1); } 45% { transform: scale(1.15); } 100% { transform: scale(1); } }
 
   /* Live sensing panel */
   .nav { font-size: 1.15rem; padding: 11px 28px; transition: background .4s; }
@@ -503,7 +505,9 @@ function startLink() {
     document.getElementById("discBtn").hidden = true;
     const e = document.getElementById("conn"); e.className = "off";
     setText("conn", "BreezeCheck is offline - check that it's switched on and set up on WiFi. Please connect this device to BreezeCheck-Setup.");
-    current = 0; updateJump();   // the jump bar still points to Step 1
+    // Not connected: point to "Connect ESP32 to WiFi" (grows and shrinks, and the jump bar leads to it)
+    current = 0; updateJump();
+    setTimeout(() => popEl(connectTarget()), 500);
     return;
   }
   base = "breezecheck/" + deviceId;
@@ -580,19 +584,26 @@ function spotlight(i) {
 
 // ---- Bar that points to the current step ----
 const stepNames = ["Step 1: Add a device", "Step 2: Install ntfy", "Step 3: AC temperature", "Step 4: Item name"];
+// Not connected yet: the thing to do first is "Connect ESP32 to WiFi"
+function connectTarget() {
+  const u = document.getElementById("usbBtn");
+  return u.hidden ? document.getElementById("connRow") : u;
+}
+function popEl(el) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
 function updateJump() {
   const bar = document.getElementById("jump");
   if (current < 0 || !boxes[current]) { bar.classList.remove("show"); return; }
-  const r = boxes[current].getBoundingClientRect();
+  const target = deviceId ? boxes[current] : connectTarget();
+  const r = target.getBoundingClientRect();
   const below = r.top > window.innerHeight - 40;   // step is further down the page
   const above = r.bottom < 40;                     // step is further up the page
   if (!below && !above) { bar.classList.remove("show"); return; }
-  setText("jumpBtn", (below ? "↓ " : "↑ ") + stepNames[current]);
+  setText("jumpBtn", (below ? "↓ " : "↑ ") + (deviceId ? stepNames[current] : "Connect ESP32 to WiFi"));
   bar.classList.add("show");
 }
 function jumpToStep() {
   if (current < 0) return;
-  const b = boxes[current];
+  const b = deviceId ? boxes[current] : connectTarget();
   b.scrollIntoView({ behavior: "smooth", block: "center" });
   setTimeout(() => { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }, 500);
 }
