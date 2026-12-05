@@ -42,6 +42,8 @@
   .body p { margin: 0 0 12px; }
   .title { font-size: 1.45rem; margin-bottom: 10px; }
   .note { font-size: 1rem; opacity: .85; }
+  #shareLine { text-align: center; word-break: break-all; margin: 18px 0 0; }
+  #shareLink { color: inherit; }
 
   /* Bottom-right corner: icon, with the button below it */
   .corner { position: absolute; right: 28px; bottom: 22px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
@@ -150,6 +152,8 @@
     </div>
   </section>
 
+  <p class="note" id="shareLine" hidden>Go to <a id="shareLink"></a> to view Live Sensing on other devices.</p>
+
   <a class="btn nav" id="toSteps" href="index.html">&larr; Setup steps</a>
 </main>
 
@@ -218,6 +222,10 @@ let leaving = false;
 function startLink() {
   document.getElementById("discBtn").hidden = !deviceId;
   document.getElementById("toSteps").href = "index.html?id=" + encodeURIComponent(deviceId);
+  // "Go to <this page's link> to view Live Sensing on other devices."
+  const share = location.origin + location.pathname + "?id=" + encodeURIComponent(deviceId);
+  const sl = document.getElementById("shareLink"); sl.href = share; sl.textContent = share;
+  document.getElementById("shareLine").hidden = !deviceId;
   if (!deviceId) {
     document.getElementById("idBox").hidden = false;
     document.getElementById("discBtn").hidden = true;
