@@ -620,7 +620,7 @@ function render() {
     document.getElementById("ac").value = ""; document.getElementById("item").value = ""; filledInputs = false;
   }
   if (!filledInputs) {
-    if (state.ac !== null) document.getElementById("ac").value = state.ac;
+    if (state.ac !== null) document.getElementById("ac").value = state.acText || state.ac;
     document.getElementById("item").value = state.item;
     filledInputs = true;
   }
@@ -802,8 +802,9 @@ function alertBox(m) { setText("conn", m); document.getElementById("conn").class
 async function saveAc() {
   unlockAudio();
   const e = document.getElementById("acErr"); e.textContent = "";
-  const v = parseFloat(document.getElementById("ac").value);
-  if (isNaN(v)) { e.textContent = "Type the AC temperature as a number"; return; }
+  // keep exactly what was typed (any number of decimals), minus leading zeros
+  const v = document.getElementById("ac").value.trim().replace(/^(-?)0+(?=\d)/, "$1");
+  if (!/^-?\d+(\.\d+)?$/.test(v)) { e.textContent = "Type the AC temperature as a number"; return; }
   try { await post({ ac: v }); }
   catch (x) { e.textContent = x.message; }
 }

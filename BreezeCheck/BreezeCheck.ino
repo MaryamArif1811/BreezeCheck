@@ -88,7 +88,8 @@ WiFiClient   mqttNet;
 PubSubClient mqtt(mqttNet);
 
 // ---- Variables named in the project instructions ----
-float  AC_temperature = NAN;   // typed in on the website (box 3)
+double AC_temperature = NAN;   // typed in on the website (box 3)
+String AC_text        = "";    // exactly as typed (any number of decimals), for showing
 String Item_name      = "";    // typed in on the website (box 4)
 String GPS_location   = "";    // "latitude,longitude", updated when it changes
 
@@ -263,11 +264,11 @@ void checkAlert() {
 
   if (shouldAlert) {
     if (!alertActive || millis() - lastAlertSent >= REMIND_EVERY_MS) {
-      float diff = roomTemperature - AC_temperature;
+      float diff = roomTemperature - (float)AC_temperature;
       String msg = Item_name + " is open\n";
       msg += "Room is " + String(roomTemperature, 1) + "°C, " +
              String(diff, 1) + "°C warmer than the AC (" +
-             String(AC_temperature, 1) + "°C).";
+             AC_text + "°C).";
       if (!haveLocation) {
         msg += "\nGPS location not found.";
         if (approxPlace.length()) msg += " Approximate location: " + approxPlace;
@@ -300,7 +301,8 @@ void checkAlert() {
 void publishStatus() {
   if (!mqtt.connected()) return;
   String j = "{";
-  j += "\"ac\":"        + numOrNull(AC_temperature, 1) + ",";
+  j += "\"ac\":"        + (isnan(AC_temperature) ? String("null") : AC_text) + ",";
+  j += "\"acText\":\""   + jsonEscape(AC_text) + "\",";
   j += "\"item\":\""    + jsonEscape(Item_name) + "\",";
   j += "\"ntfyDone\":"  + String(ntfyDone ? "true" : "false") + ",";
   j += "\"acOn\":"      + String(acOn ? "true" : "false") + ",";
@@ -326,10 +328,24 @@ void publishStatus() {
 // Applies one setting sent by the website, e.g. key "ac", value "24"
 void applySetting(const String& key, const String& value) {
   if (key == "ac") {
-    AC_temperature = value.toFloat();
+    // keep only a plain number like 24, -3 or 24.375 (any number of decimals)
+    String v = value; v.trim();
+    bool ok = v.length() > 0 && v.length() <= 40;
+    bool dot = false, digit = false;
+    for (size_t i = 0; ok && i < v.length(); i++) {
+      char c = v[i];
+      if (c >= '0' && c <= '9') digit = true;
+      else if (c == '.' && !dot && digit && i + 1 < v.length()) dot = true;
+      else if (c == '-' && i == 0) {}
+      else ok = false;
+    }
+    int first = (v[0] == '-') ? 1 : 0;   // no leading zeros like "007" (breaks JSON)
+    if (ok && (int)v.length() > first + 1 && v[first] == '0' && v[first + 1] != '.') ok = false;
+    if (ok && digit) { AC_temperature = atof(v.c_str()); AC_text = v; }
   } else if (key == "item") {
     String v = value; v.trim();
-    if (v.length() > 0 && v.length() <= 40) Item_name = v;
+    // up to 40 characters on the website; emoji / Arabic etc. take up to 4 bytes each
+    if (v.length() > 0 && v.length() <= 200) Item_name = v;
   } else if (key == "acOn") {
     acOn = (value == "1");
     checkAlert();
@@ -339,7 +355,7 @@ void applySetting(const String& key, const String& value) {
     ntfyDone = (value == "1");
   } else if (key == "addDevice") {
     String v = value; v.replace(";", ",");
-    if (v.length() > 0 && v.length() <= 60 && addedDevices.indexOf(v) < 0) {
+    if (v.length() > 0 && v.length() <= 200 && addedDevices.indexOf(v) < 0) {
       if (addedDevices.length() > 0) addedDevices += ";";
       addedDevices += v;
     }
@@ -592,7 +608,7 @@ void disconnectSession() {
     mqtt.publish((mqttBase + "/status").c_str(), "", true);   // clear the last readings
     mqtt.disconnect();
   }
-  AC_temperature = NAN; Item_name = ""; ntfyDone = false; addedDevices = ""; acOn = true;
+  AC_temperature = NAN; AC_text = ""; Item_name = ""; ntfyDone = false; addedDevices = ""; acOn = true;
   alertActive = false; connectState = 0; pendingSsid = ""; pendingPass = ""; pendingUser = "";
   WiFi.disconnect();
   delay(200);
@@ -629,7 +645,7 @@ void setup() {
 
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onMqttMessage);
-  mqtt.setBufferSize(1024);
+  mqtt.setBufferSize(2048);   // room for long Unicode names
   mqtt.setKeepAlive(15);
 
   // WiFi is chosen on the setup page every time; nothing is remembered

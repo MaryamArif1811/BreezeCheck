@@ -308,7 +308,7 @@ function render() {
   setText("lOpen", state.open ? "Open" : "Closed");
   setText("lRoom", state.room === null ? "reading..." :
     state.room + " °C" + (state.humidity !== null ? "  (" + state.humidity + "% humidity)" : ""));
-  setText("lAc", state.ac === null ? "-" : state.ac + " °C");
+  setText("lAc", state.ac === null ? "-" : (state.acText || state.ac) + " °C");
   setText("lDiff", (state.ac === null || state.room === null) ? "-" :
     (state.room - state.ac >= 0 ? "+" : "") + (state.room - state.ac).toFixed(1) + " °C" + (state.hot ? " (too warm)" : ""));
   // Location: exact GPS if found, otherwise the approximate one from the internet
