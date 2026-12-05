@@ -48,7 +48,7 @@
 
 // ---- The BreezeCheck website ----
 const char* WEBSITE_URL = "https://maryamarif1811.github.io/BreezeCheck/";
-const int   CODE_VERSION = 7;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
+const int   CODE_VERSION = 8;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
 
 // ---- Message service linking the ESP32 and the website ----
 const char* MQTT_HOST = "broker.hivemq.com";
@@ -190,6 +190,9 @@ void readTemperature() {
   if (isnan(t)) Serial.println("DHT11: no reading (check wiring)");
 }
 
+void checkAlert();
+void publishStatus();
+
 void readReedSwitch() {
   int raw = digitalRead(REED_PIN);
   if (raw != lastReedRaw) { lastReedRaw = raw; reedChangedAt = millis(); }
@@ -199,6 +202,7 @@ void readReedSwitch() {
       isOpen = nowOpen;
       statusChanged = true;
       Serial.println(isOpen ? "Magnet: OPEN" : "Magnet: CLOSED");
+      checkAlert();                              // react straight away, not at the next temperature reading
     }
   }
 }
@@ -268,6 +272,7 @@ void checkAlert() {
         if (approxPlace.length()) msg += " Approximate location: " + approxPlace;
       }
 
+      if (!alertActive) { alertActive = true; publishStatus(); }   // website first, then the (slower) notification
       bool ok = sendNtfy("BreezeCheck alert", msg, "high", "warning,snowflake", true);
       // If sending failed, try again in 30 s instead of waiting 10 min
       lastAlertSent = ok ? millis() : millis() - REMIND_EVERY_MS + 30000UL;
@@ -279,7 +284,7 @@ void checkAlert() {
     statusChanged = true;
   } else if (alertActive) {
     alertActive = false;
-    statusChanged = true;
+    publishStatus();            // website stops flashing straight away, then the (slower) notification
     String why = isOpen ? "The room has cooled down." : (Item_name + " is closed.");
     sendNtfy("BreezeCheck: all good", why, "default", "white_check_mark", false);
   }

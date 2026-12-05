@@ -271,7 +271,7 @@ function sayHello() {
 }
 
 // The latest BreezeCheck.ino version (must match CODE_VERSION in BreezeCheck.ino)
-const LATEST_CODE = 7;
+const LATEST_CODE = 8;
 function updateConn() {
   if (leaving) return;   // keep showing "Disconnecting..."
   const e = document.getElementById("conn");
@@ -329,12 +329,13 @@ function render() {
   // Live panel
   const live = document.getElementById("live");
   const ready = state.ac !== null && state.item.length > 0;
-  live.classList.toggle("alert", state.alert);
   const acOn = state.acOn !== false;
+  const alerting = state.alert && state.open && acOn;   // closed = back to normal straight away
+  live.classList.toggle("alert", alerting);
   live.classList.toggle("paused", !acOn);
   setText("liveTitle",
     !acOn ? "Live sensing (paused: AC is off)" :
-    state.alert ? "⚠ " + state.item + " is open and the room is warming up!" :
+    alerting ? "⚠ " + state.item + " is open and the room is warming up!" :
     ready ? "Live sensing" : "Live sensing (finish steps 3 and 4 to start)");
   setText("acText", acOn ? "AC is on: BreezeCheck is watching" : "AC is off: no alerts");
   setText("acBtn", acOn ? "Turn AC off" : "Turn AC on");
@@ -367,7 +368,7 @@ function render() {
       g.textContent = "GPS location not found (searching, " + state.sats + " satellites)";
     }
   }
-  if (state.alert) beep();
+  if (alerting) beep();
 }
 
 // ---- Box 1: Add a device ----
