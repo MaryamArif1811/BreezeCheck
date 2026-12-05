@@ -48,6 +48,7 @@
 #include <PubSubClient.h>
 #include <DHT.h>
 #include <TinyGPSPlus.h>
+#include <ESPmDNS.h>     // to find phones / tablets / computers on the same WiFi
 #include "page.h"   // the WiFi setup page (in the second tab)
 
 // ---- The BreezeCheck website ----
@@ -131,6 +132,8 @@ bool          setupMode        = false; // the BreezeCheck-Setup WiFi is on
 bool          disconnectAsked  = false; // the website pressed Disconnect
 String        serialLine;               // command coming from the website over USB
 unsigned long setupCloseAt     = 0;     // when to switch BreezeCheck-Setup off
+bool findAsked                 = false; // website asked: which devices are on this WiFi?
+bool mdnsStarted               = false;
 bool fromSetupPage             = false; // WiFi chosen on the BreezeCheck-Setup page (not USB)
 
 // ======================================================================
@@ -350,6 +353,8 @@ void applySetting(const String& key, const String& value) {
   } else if (key == "acOn") {
     acOn = (value == "1");
     checkAlert();
+  } else if (key == "findDevices") {
+    findAsked = true;
   } else if (key == "disconnect") {
     disconnectAsked = (value == "1");   // handled in loop()
   } else if (key == "ntfy") {
@@ -615,6 +620,7 @@ void manageWifi() {
 // BreezeCheck-Setup WiFi back on so it can be connected again.
 void disconnectSession() {
   disconnectAsked = false;
+  if (mdnsStarted) { MDNS.end(); mdnsStarted = false; }
   Serial.println("Disconnected from the website - resetting.");
   if (mqtt.connected()) {
     mqtt.publish((mqttBase + "/online").c_str(), "0", true);
@@ -626,6 +632,46 @@ void disconnectSession() {
   WiFi.disconnect();
   delay(200);
   startSetupMode();
+}
+
+// ----------------------------------------------------------------------
+//  "Can't find your device?": list the devices on the same WiFi.
+//  Phones, tablets, computers and TVs announce themselves on the WiFi
+//  (Apple devices, Chromecast / Android TVs, shared computers...).
+//  The names are sent to the website on  breezecheck/<id>/found
+// ----------------------------------------------------------------------
+void findWifiDevices() {
+  if (WiFi.status() != WL_CONNECTED || !mqtt.connected()) return;
+  if (!mdnsStarted) { mdnsStarted = MDNS.begin(("breezecheck-" + deviceId).c_str()); }
+  const char* services[] = { "_companion-link", "_airplay", "_googlecast", "_smb",
+                             "_device-info", "_workstation", "_spotify-connect" };
+  const int MAX_FOUND = 20;
+  String found[MAX_FOUND];
+  int count = 0;
+  for (const char* svc : services) {
+    mqtt.loop();                       // stay connected while searching
+    mdns_result_t* results = nullptr;
+    if (mdns_query_ptr(svc, "_tcp", 1500, 20, &results) != ESP_OK) continue;
+    for (mdns_result_t* r = results; r && count < MAX_FOUND; r = r->next) {
+      String name = r->instance_name ? r->instance_name : "";
+      for (size_t t = 0; t < r->txt_count; t++)          // Chromecast / Android TV: friendly name
+        if (r->txt[t].key && String(r->txt[t].key) == "fn" && r->txt[t].value) name = r->txt[t].value;
+      if (name.length() == 0 && r->hostname) name = r->hostname;
+      int cut = name.indexOf(" [");                       // "laptop [aa:bb:cc...]" -> "laptop"
+      if (cut > 0) name = name.substring(0, cut);
+      name.trim();
+      if (name.length() == 0 || name.indexOf("breezecheck") >= 0) continue;
+      bool dup = false;
+      for (int i = 0; i < count; i++) if (found[i].equalsIgnoreCase(name)) dup = true;
+      if (!dup) found[count++] = name;
+    }
+    mdns_query_results_free(results);
+  }
+  String j = "[";
+  for (int i = 0; i < count; i++) j += (i ? ",\"" : "\"") + jsonEscape(found[i]) + "\"";
+  j += "]";
+  mqtt.publish((mqttBase + "/found").c_str(), j.c_str());
+  Serial.println("Devices on the WiFi: " + j);
 }
 
 void setup() {
@@ -688,6 +734,7 @@ void loop() {
   manageWifi();
   manageMqtt();
   if (disconnectAsked) disconnectSession();
+  if (findAsked) { findAsked = false; findWifiDevices(); }
 
   // No GPS fix yet: get an approximate location (first try after 20 s, then every 30 min)
   if (!haveLocation && WiFi.status() == WL_CONNECTED &&
