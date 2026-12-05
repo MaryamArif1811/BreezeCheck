@@ -186,7 +186,7 @@
     <div class="body">
       <div class="title">Add a device</div>
       <div id="b1content">
-        <p class="note">Turn on Bluetooth on the device where you'll get notifications, then tap Add a device and pick it from the list.</p>
+        <p class="note">Connect the device where you'll get notifications to the same WiFi as BreezeCheck, then tap Add a device and pick it from the list.</p>
       </div>
       <div id="kindBlock" hidden>
         <p class="note">Selected: <b id="pendingName"></b><br>What kind of device is it?</p>
@@ -201,7 +201,6 @@
     <div class="corner">
       <svg viewBox="0 0 64 64"><rect x="20" y="10" width="24" height="44" rx="5"/><line x1="29" y1="48" x2="35" y2="48"/><path d="M6 22a16 16 0 0 1 0 20"/><path d="M12 26a9 9 0 0 1 0 12"/><path d="M58 22a16 16 0 0 0 0 20"/><path d="M52 26a9 9 0 0 0 0 12"/></svg>
       <div class="btnRow">
-        <button id="findBtn" class="whiteBtn" onclick="findDevices()" hidden>Can't find your device?</button>
         <button id="addBtn" onclick="searchDevices()">Add a device</button>
       </div>
     </div>
@@ -695,8 +694,6 @@ function liveClick(e) {
 }
 
 // ---- Box 1: Add a device ----
-// "Add a device": uses the browser's own Bluetooth device pop-up where available
-// (Chrome / Edge). Elsewhere (iPhone, iPad, Firefox) it falls back to our pop-up.
 // After a device is selected, Step 1 asks phone/tablet or computer,
 // then adds it as "📱 name" or "💻 name" (Step 2 uses this for Copy or Subscribe)
 let pending = "";
@@ -721,8 +718,6 @@ async function pickKind(k) {
     lastDevices = null; render(); equalize();
   } catch (e) { setText("kindMsg", e.message); }
 }
-// "Can't find your device?": list of devices that have this website open
-function findDevices() { if (!offlineBlock()) searchDevicesOnPage(); }
 
 // Adding needs BreezeCheck online (the device is saved on the ESP32)
 function offlineBlock(msgId = "addMsg", then = "add a device") {
@@ -732,45 +727,12 @@ function offlineBlock(msgId = "addMsg", then = "add a device") {
   return true;
 }
 
+// "Add a device": BreezeCheck searches its WiFi for phones, tablets and computers
 async function searchDevices() {
   if (offlineBlock()) return;
-  showFind(true);   // only while the Bluetooth list or a pop-up is open
-  if (navigator.bluetooth && navigator.bluetooth.requestDevice) {
-    let dev;
-    try {
-      dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
-    } catch (e) {
-      if (e.name === "NotFoundError") {                 // list closed without choosing
-        // short wait so a click on the button (which also closes the list) still works
-        setTimeout(() => { if (document.getElementById("devModal").hidden) showFind(false); }, 400);
-        return;
-      }
-      return searchDevicesOnPage();                     // Bluetooth off / blocked: use our pop-up
-    }
-    if (dev && dev.name) return selectDevice(dev.name);
-    return askDeviceName("");          // no name from Bluetooth: ask for one
-  }
   return searchDevicesOnPage();
 }
 
-// Name pop-up: for a device that didn't share its name
-function askDeviceName(prefill) {
-  document.getElementById("devModal").hidden = false;
-  document.getElementById("devList").innerHTML = '<div class="title">Name your device</div>' +
-    '<p class="note">Type the name of the device where you\'ll get notifications.</p>' +
-    '<div class="nameRow"><input id="devName" maxlength="40" placeholder="e.g. iPad (65)"><button id="devNameBtn">Add</button></div>' +
-    '<p class="note" id="devMsg"></p>';
-  const nameBox = document.getElementById("devName");
-  nameBox.value = typeof prefill === "string" ? prefill : "";
-  const go = () => {
-    const v = nameBox.value.trim();
-    if (!v) { document.getElementById("devMsg").textContent = "Type a name for the device."; return; }
-    selectDevice(v);
-  };
-  document.getElementById("devNameBtn").onclick = go;
-  nameBox.onkeydown = e => { if (e.key === "Enter") go(); };
-  nameBox.focus();
-}
 
 // "Can't find your device?": BreezeCheck searches its WiFi for phones,
 // tablets, computers and TVs and sends back their names
@@ -809,8 +771,7 @@ async function searchDevicesOnPage() {
   other.textContent = "Not in the list? Check your device's WiFi settings."; c.appendChild(other);
   const msg = document.createElement("p"); msg.className = "note"; msg.id = "devMsg"; c.appendChild(msg);
 }
-function closeDevices() { document.getElementById("devModal").hidden = true; showFind(false); }
-function showFind(on) { document.getElementById("findBtn").hidden = !on; }
+function closeDevices() { document.getElementById("devModal").hidden = true; }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDevices(); });
 
 // ---- Box 2: ntfy ----
