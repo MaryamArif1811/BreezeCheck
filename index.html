@@ -504,7 +504,7 @@ function startLink() {
   if (!deviceId) {
     document.getElementById("discBtn").hidden = true;
     const e = document.getElementById("conn"); e.className = "off";
-    setText("conn", "BreezeCheck is offline - check that it's switched on and set up on WiFi. Please connect this device to BreezeCheck-Setup.");
+    setText("conn", "BreezeCheck is offline - check that it's switched on and set up on WiFi. Please upload the BreezeCheck.ino file by clicking on the arrow on the top left corner, then come back here to connect BreezeCheck to the WiFi.");
     // Not connected: point to "Connect ESP32 to WiFi" (grows and shrinks, and the jump bar leads to it)
     current = 0; updateJump();
     setTimeout(() => popEl(connectTarget()), 500);
