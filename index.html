@@ -164,6 +164,13 @@
   footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
   #connRow { width: min(560px, 92vw); display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: -12px 0 -4px; }
   #connRow #conn { margin: 0; width: auto; }
+  .vbub { position: absolute; z-index: 60; display: flex; align-items: center; gap: 8px; max-width: 320px;
+          background: #FFFFFF; border: 1px solid #bdbdbd; border-radius: 4px; padding: 7px 10px;
+          box-shadow: 0 2px 8px rgba(0,0,0,.28); font: 14px "Segoe UI", system-ui, sans-serif; color: #202124; }
+  .vbub::before { content: ""; position: absolute; top: -7px; left: 18px; width: 12px; height: 12px; background: #FFFFFF;
+                  border-left: 1px solid #bdbdbd; border-top: 1px solid #bdbdbd; transform: rotate(45deg); }
+  .vbub i { flex: none; width: 20px; height: 20px; border-radius: 3px; background: #F29900; color: #FFFFFF;
+            font: bold 14px/20px "Segoe UI", system-ui, sans-serif; text-align: center; font-style: normal; }
   #conn { white-space: pre-line; }   /* line break in the long message */
   #usbBtn.usbOff { background: #b9b9c6; color: #FFFFFF; cursor: not-allowed; }   /* no ESP32 plugged in: does nothing */
   /* "Connect ESP32 to WiFi" always goes on the line under the message */
@@ -954,21 +961,45 @@ function liveClick(e) {
   }
   const missing = [0, 1, 2, 3].filter(i => !state || !isDone(i));
   setText("liveMsg", "Please complete all fields: " + missing.map(i => "Step " + (i + 1)).join(", "));
-  const i = missing[0];
-  let el, msg;
-  if (i === 0) {
-    if (pending) { el = document.getElementById("tPhone"); msg = "Please select an option."; }
-    else { el = document.getElementById("addBtn"); msg = "Please add a device."; }
-  } else if (i === 1) { el = document.getElementById("ntfyBtn"); msg = "Please subscribe in ntfy, then press Done."; }
-  else {
-    const input = document.getElementById(i === 2 ? "ac" : "item");
-    if (input.value.trim() === "") { el = input; msg = "Please fill out this field."; }
-    else { el = boxes[i].querySelector(".corner button"); msg = "Please press Done."; }
-  }
-  glideTo(boxes[i], () => {
-    boxes[i].classList.remove("pop"); void boxes[i].offsetWidth; boxes[i].classList.add("pop");
-    bubble(el, msg, ["input", "click", "blur"]);
+  // an orange "!" bubble on every unfinished step at once (the browser can only show one of its own)
+  const marks = missing.map(i => {
+    let el, msg;
+    if (i === 0) {
+      if (pending) { el = document.getElementById("tPhone"); msg = "Please select an option."; }
+      else { el = document.getElementById("addBtn"); msg = "Please add a device."; }
+    } else if (i === 1) { el = document.getElementById("ntfyBtn"); msg = "Please subscribe in ntfy, then press Done."; }
+    else {
+      const input = document.getElementById(i === 2 ? "ac" : "item");
+      if (input.value.trim() === "") { el = input; msg = "Please fill out this field."; }
+      else { el = boxes[i].querySelector(".corner button"); msg = "Please press Done."; }
+    }
+    return { el, msg };
   });
+  const first = missing[0];
+  glideTo(boxes[first], () => {
+    missing.forEach(i => { boxes[i].classList.remove("pop"); void boxes[i].offsetWidth; boxes[i].classList.add("pop"); });
+    showBubbles(marks);
+  });
+}
+function clearBubbles() { document.querySelectorAll(".vbub").forEach(b => b.remove()); }
+function showBubbles(marks) {
+  clearBubbles();
+  marks.forEach(({ el, msg }) => {
+    if (!el || el.offsetParent === null) return;   // not on screen
+    const r = el.getBoundingClientRect();
+    const b = document.createElement("div");
+    b.className = "vbub";
+    b.innerHTML = '<i>!</i><span></span>';
+    b.querySelector("span").textContent = msg;
+    b.style.left = (r.left + window.scrollX) + "px";
+    b.style.top = (r.bottom + window.scrollY + 8) + "px";
+    document.body.appendChild(b);
+  });
+  // gone on the next click, key press or resize (like the browser's own bubbles)
+  setTimeout(() => {
+    const done = () => { clearBubbles(); ["mousedown", "keydown", "resize"].forEach(t => window.removeEventListener(t, done, true)); };
+    ["mousedown", "keydown", "resize"].forEach(t => window.addEventListener(t, done, true));
+  }, 0);
 }
 
 // ---- Box 1: Add a device ----
