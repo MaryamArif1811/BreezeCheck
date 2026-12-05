@@ -131,6 +131,7 @@ bool          setupMode        = false; // the BreezeCheck-Setup WiFi is on
 bool          disconnectAsked  = false; // the website pressed Disconnect
 String        serialLine;               // command coming from the website over USB
 unsigned long setupCloseAt     = 0;     // when to switch BreezeCheck-Setup off
+bool fromSetupPage             = false; // WiFi chosen on the BreezeCheck-Setup page (not USB)
 
 // ======================================================================
 //  Helpers
@@ -448,6 +449,7 @@ void handleSerialCommand(const String& line) {
     int b = rest.indexOf(':', a + 1);
     if (a < 0 || b < 0) { Serial.println("BC:FAIL"); return; }
     Serial.println("BC:CONNECTING");
+    fromSetupPage = false;
     startConnecting(fromHex(rest.substring(0, a)), fromHex(rest.substring(a + 1, b)),
                     fromHex(rest.substring(b + 1)));
   }
@@ -477,6 +479,7 @@ void beginWifi(const String& ssid, const String& user, const String& pass) {
 }
 
 void startConnecting(const String& ssid, const String& user, const String& pass) {
+  setupCloseAt = 0;
   pendingSsid = ssid;
   pendingUser = user;
   pendingPass = pass;
@@ -549,7 +552,15 @@ void handleWifiSave() {
   user.trim();
   server.send(200, "text/plain", "ok");
   delay(100);
+  fromSetupPage = true;
   startConnecting(ssid, user, server.arg("pass"));
+}
+
+// Setup page "Done" pressed: now switch BreezeCheck-Setup off, so the
+// laptop / phone goes back to its normal WiFi
+void handleWifiFinish() {
+  server.send(200, "text/plain", "ok");
+  if (connectState == 2) setupCloseAt = millis() + 1500UL;
 }
 
 void handleWifiStatus() {
@@ -573,14 +584,15 @@ void handleNotFound() {
 // Finishes a connection started from the setup page
 void manageWifi() {
   if (setupMode) dnsServer.processNextRequest();
-  // Switch BreezeCheck-Setup off a little after connecting, so the laptop
-  // goes back to its normal WiFi (and the setup page then opens the website)
+  // Switch BreezeCheck-Setup off (after USB connecting, or after the setup
+  // page's Done button), so the laptop goes back to its normal WiFi
   if (setupCloseAt && millis() > setupCloseAt && WiFi.status() == WL_CONNECTED) stopSetupMode();
 
   if (connectState != 1) return;
   if (WiFi.status() == WL_CONNECTED && WiFi.SSID() == pendingSsid) {
     connectState = 2;
-    if (setupMode) setupCloseAt = millis() + 10000UL;
+    // USB: switch BreezeCheck-Setup off by itself. Setup page: wait for its Done button.
+    if (setupMode && !fromSetupPage) setupCloseAt = millis() + 10000UL;
     Serial.println("BC:OK:" + deviceId + ":" + toHex(pendingSsid));
     Serial.println("Connected to " + pendingSsid + "! BreezeCheck website:");
     Serial.println("   " + websiteLink());
@@ -610,7 +622,7 @@ void disconnectSession() {
     mqtt.disconnect();
   }
   AC_temperature = NAN; AC_text = ""; Item_name = ""; ntfyDone = false; addedDevices = ""; acOn = true;
-  alertActive = false; connectState = 0; pendingSsid = ""; pendingPass = ""; pendingUser = "";
+  alertActive = false; connectState = 0; fromSetupPage = false; pendingSsid = ""; pendingPass = ""; pendingUser = "";
   WiFi.disconnect();
   delay(200);
   startSetupMode();
@@ -660,6 +672,7 @@ void setup() {
   server.on("/api/wifi/scan",   HTTP_GET,  handleWifiScan);
   server.on("/api/wifi/save",   HTTP_POST, handleWifiSave);
   server.on("/api/wifi/status", HTTP_GET,  handleWifiStatus);
+  server.on("/api/wifi/finish", HTTP_POST, handleWifiFinish);
   server.onNotFound(handleNotFound);
   server.begin();
 

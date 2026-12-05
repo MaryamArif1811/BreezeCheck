@@ -466,7 +466,11 @@ async function usbJoin() {
 }
 async function usbDone(id, ssid) {
   await sClose();
-  wifiShow('<div class="title">Connected' + (ssid ? " to " + escHtml(ssid) : "") + '!</div><p>BreezeCheck is on the WiFi.</p><p class="note">Keep it plugged in: if it loses power (even when moving it to another USB charger), it forgets the WiFi and needs connecting again.</p>');
+  const link = location.origin + location.pathname + "?id=" + encodeURIComponent(id);
+  wifiShow('<div class="title">Connected' + (ssid ? " to " + escHtml(ssid) : "") + '!</div><p>BreezeCheck is on the WiFi. This is your BreezeCheck website link:</p>' +
+    '<p class="note" style="word-break:break-all"><a href="' + link + '">' + escHtml(link) + '</a></p>' +
+    '<p class="note"><b>Take a screenshot or write this link down</b> - you need it to open BreezeCheck again later.</p>' +
+    '<p class="note">Keep it plugged in: if it loses power (even when moving it to another USB charger), it forgets the WiFi and needs connecting again.</p>');
   document.getElementById("wifiCancel").textContent = "Close";
   setTimeout(() => {
     if (deviceId !== id) {

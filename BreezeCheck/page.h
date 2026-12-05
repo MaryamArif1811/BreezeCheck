@@ -52,6 +52,8 @@ const char WIFI_PAGE_HTML[] PROGMEM = R"rawliteral(<!DOCTYPE html>
   label.check { display: flex; align-items: center; gap: 8px; font-size: 1rem; margin-bottom: 10px; cursor: pointer; }
   label.check input { width: auto; margin: 0; }
   .white { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
+  .link { word-break: break-all; font-size: 15px; border: 3px solid var(--c); border-radius: 50px; padding: 8px 16px; }
+  .link a { color: var(--c); }
   .row { display: flex; gap: 10px; justify-content: flex-end; }
   /* WiFi pop-up (same style as the website's "Add a device" pop-up) */
   .modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px;
@@ -192,14 +194,29 @@ function success(st) {
   closeWifi();
   const box = document.getElementById("box");
   box.className = "box done";
-  document.getElementById("open").style.display = "none";
   const url = st.url;
   document.getElementById("content").innerHTML =
     '<div class="title">Connected to ' + esc(st.ssid) + '!</div>' +
-    '<p>BreezeCheck-Setup turns off in a few seconds and your laptop goes back to <b>' + esc(st.ssid) + '</b>.</p>' +
+    '<p>This is your BreezeCheck website link:</p>' +
+    '<p class="link"><a href="' + url + '">' + esc(url) + '</a></p>' +
+    '<p class="note"><b>Take a screenshot or write this link down</b> - you need it to open BreezeCheck again later.</p>' +
+    '<p class="note">When you\'re ready, press <b>Done</b>. BreezeCheck-Setup then turns off and this device goes back to <b>' + esc(st.ssid) + '</b>.</p>';
+  const btn = document.getElementById("open");
+  btn.textContent = "Done";
+  btn.onclick = () => finish(st);
+}
+
+// "Done": switch BreezeCheck-Setup off, then open the website once this
+// device is back on its normal WiFi
+async function finish(st) {
+  const url = st.url;
+  document.getElementById("open").style.display = "none";
+  try { await fetch("/api/wifi/finish", { method: "POST" }); } catch (e) {}
+  document.getElementById("content").innerHTML =
+    '<div class="title">Connected to ' + esc(st.ssid) + '!</div>' +
+    '<p>BreezeCheck-Setup is turning off. This device is going back to <b>' + esc(st.ssid) + '</b>.</p>' +
     '<p class="searching"><span class="spinner"></span><span id="wait">Opening the BreezeCheck website...</span></p>' +
-    '<p class="note">If it doesn\'t open by itself, join <b>' + esc(st.ssid) + '</b> and click: <a href="' + url + '">' + esc(url) + '</a></p>';
-  // Open the website as soon as the laptop has internet again
+    '<p class="note">If it doesn\'t open by itself, join <b>' + esc(st.ssid) + '</b> and open: <a href="' + url + '">' + esc(url) + '</a></p>';
   const start = Date.now();
   const tryOpen = async () => {
     const ctrl = new AbortController();
@@ -207,9 +224,9 @@ function success(st) {
     try {
       await fetch(url.split("?")[0] + "?check=" + Date.now(), { mode: "no-cors", cache: "no-store", signal: ctrl.signal });
       clearTimeout(t);
-      if (Date.now() - start > 12000) { window.location.href = url; return; }
+      if (Date.now() - start > 8000) { window.location.href = url; return; }   // wait: BreezeCheck-Setup itself answers at first
     } catch (e) { clearTimeout(t); }
-    if (Date.now() - start > 180000) { document.getElementById("wait").textContent = "Couldn't open it automatically - click the link below."; return; }
+    if (Date.now() - start > 180000) { document.getElementById("wait").textContent = "Couldn't open it automatically - use the link below."; return; }
     setTimeout(tryOpen, 2000);
   };
   setTimeout(tryOpen, 3000);
