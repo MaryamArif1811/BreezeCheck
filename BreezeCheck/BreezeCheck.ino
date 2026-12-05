@@ -48,7 +48,7 @@
 
 // ---- The BreezeCheck website ----
 const char* WEBSITE_URL = "https://maryamarif1811.github.io/BreezeCheck/";
-const int   CODE_VERSION = 9;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
+const int   CODE_VERSION = 10;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
 
 // ---- Message service linking the ESP32 and the website ----
 const char* MQTT_HOST = "broker.hivemq.com";
@@ -439,6 +439,15 @@ String fromHex(const String& h) {
   return out;
 }
 
+// Where each WiFi was found in the last scan, so connecting can go straight there
+// instead of searching every channel again (much faster)
+const int MAX_HINTS = 30;
+String  hintSsid[MAX_HINTS];
+int32_t hintChannel[MAX_HINTS];
+uint8_t hintBssid[MAX_HINTS][6];
+int     hintCount = 0;
+bool    usedHint  = false;
+
 void startConnecting(const String& ssid, const String& user, const String& pass);
 
 void handleSerialCommand(const String& line) {
@@ -447,9 +456,17 @@ void handleSerialCommand(const String& line) {
     Serial.println("BC:HI:" + String(on ? 1 : 0) + ":" + deviceId + ":" + (on ? toHex(WiFi.SSID()) : String("")) + ":" + String(CODE_VERSION));
   } else if (line == "BC:SCAN") {
     int n = WiFi.scanNetworks();
+    hintCount = 0;
     for (int i = 0; i < n; i++) {
       String s = WiFi.SSID(i);
       if (s.length() == 0) continue;
+      // remember where the strongest one with this name is (the list is strongest first)
+      bool known = false;
+      for (int k = 0; k < hintCount; k++) if (hintSsid[k] == s) known = true;
+      if (!known && hintCount < MAX_HINTS) {
+        hintSsid[hintCount] = s; hintChannel[hintCount] = WiFi.channel(i);
+        memcpy(hintBssid[hintCount], WiFi.BSSID(i), 6); hintCount++;
+      }
       wifi_auth_mode_t a = WiFi.encryptionType(i);
       Serial.println("BC:NET:" + toHex(s) + ":" + String(WiFi.RSSI(i)) + ":" +
                      String(a == WIFI_AUTH_OPEN ? 1 : 0) + ":" +
@@ -482,13 +499,24 @@ void readSerial() {
 }
 
 // Joins a WiFi. With a username it uses the school/office kind (WPA2-Enterprise, PEAP).
-void beginWifi(const String& ssid, const String& user, const String& pass) {
+void beginWifi(const String& ssid, const String& user, const String& pass, bool useHint = true) {
   WiFi.disconnect();
   delay(100);
-  if (user.length())
+  usedHint = false;
+  if (user.length()) {
     WiFi.begin(ssid.c_str(), WPA2_AUTH_PEAP, user.c_str(), user.c_str(), pass.c_str());
-  else
-    WiFi.begin(ssid.c_str(), pass.c_str());
+    return;
+  }
+  if (useHint) {
+    for (int k = 0; k < hintCount; k++) {
+      if (hintSsid[k] == ssid) {
+        usedHint = true;
+        WiFi.begin(ssid.c_str(), pass.length() ? pass.c_str() : nullptr, hintChannel[k], hintBssid[k]);
+        return;
+      }
+    }
+  }
+  WiFi.begin(ssid.c_str(), pass.length() ? pass.c_str() : nullptr);
 }
 
 void startConnecting(const String& ssid, const String& user, const String& pass) {
@@ -509,6 +537,11 @@ void manageWifi() {
     Serial.println("BC:OK:" + deviceId + ":" + toHex(pendingSsid));
     Serial.println("Connected to " + pendingSsid + "! BreezeCheck website:");
     Serial.println("   " + websiteLink());
+  } else if (usedHint && millis() - connectStartedAt > 8000UL) {
+    // the quick way didn't work (e.g. the router moved channel): try the normal way
+    Serial.println("Trying again...");
+    connectStartedAt = millis();
+    beginWifi(pendingSsid, pendingUser, pendingPass, false);
   } else if (millis() - connectStartedAt > (pendingUser.length() ? 35000UL : 20000UL)) {
     connectState = 3;
     WiFi.disconnect();
