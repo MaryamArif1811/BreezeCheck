@@ -578,6 +578,9 @@ function startLink() {
     if (topic === base + "/status") {
       try { state = JSON.parse(msg); lastStatusAt = Date.now(); espOnline = true; render(); } catch (e) {}
     } else if (topic === base + "/online") {
+      // BreezeCheck went from online to offline (e.g. USB cable unplugged: it lost power
+      // and forgot everything): go back to the "not connected" page, without ?id=
+      if (msg === "0" && espOnline && !leaving) { leaving = true; try { client.end(true); } catch (e) {} location.replace(location.pathname); return; }
       espOnline = msg === "1";
     } else if (topic === base + "/found") {
       try { wifiFound = JSON.parse(msg); } catch (e) {}
