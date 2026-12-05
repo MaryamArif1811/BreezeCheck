@@ -427,6 +427,42 @@ function wifiShow(html, goText, goFn) {
 }
 async function closeWifi() { document.getElementById("wifiModal").hidden = true; if (sPort) await sClose(); }
 
+// ---- Not connected yet: is the latest BreezeCheck.ino uploaded? ----
+// Quietly asks the ESP32 over USB (only if Chrome already has permission for its
+// port, i.e. "Connect ESP32 to WiFi" was used before). Checked when the page opens
+// and when you come back to this tab (e.g. after uploading in Arduino IDE).
+const LONG_MSG = "BreezeCheck is offline. Plug the ESP32 into this laptop, upload BreezeCheck.ino in Arduino IDE (board: ESP32 Dev Module, port: COM7, then click the → arrow at the top left), then come back here and connect it to WiFi.";
+const SHORT_MSG = "BreezeCheck is offline. Click Connect ESP32 to WiFi.";
+let checking = false;
+async function checkUploaded() {
+  if (deviceId || checking || sPort || !("serial" in navigator)) return;
+  checking = true;
+  let ok = false;
+  try {
+    const ports = (await navigator.serial.getPorts()).filter(pt => {
+      const i = pt.getInfo(); return i.usbVendorId === 0x1a86 || i.usbVendorId === 0x10c4;
+    });
+    for (const pt of ports) {
+      try {
+        sPort = pt;
+        await sPort.open({ baudRate: 115200 });            // fails if Arduino IDE is using it
+        try { await sPort.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) {}
+        sWriter = sPort.writable.getWriter(); sReader = sPort.readable.getReader(); sStop = false; sBuf = "";
+        sReadLoop();
+        let hi = null;
+        for (let i = 0; i < 4 && !hi; i++) { await sSend("BC:HELLO"); hi = await sWait(l => l.startsWith("BC:HI:"), 800); }
+        if (hi && Number(hi.split(":")[5]) === LATEST_CODE) ok = true;
+      } catch (e) {}
+      await sClose();
+      if (ok) break;
+    }
+  } catch (e) {}
+  sPort = null; checking = false;
+  if (!deviceId) { document.getElementById("conn").className = "off"; setText("conn", ok ? SHORT_MSG : LONG_MSG); }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUploaded(); });
+window.addEventListener("focus", () => checkUploaded());
+
 async function usbSetup() {
   if (sPort) await sClose();                                // our own earlier connection still open: close it first
   try {
@@ -556,7 +592,8 @@ function startLink() {
   if (!deviceId) {
     document.getElementById("discBtn").hidden = true;
     const e = document.getElementById("conn"); e.className = "off";
-    setText("conn", "BreezeCheck is offline. Click Connect ESP32 to WiFi.");
+    setText("conn", LONG_MSG);   // until we know the latest BreezeCheck.ino is uploaded
+    checkUploaded();
     // Not connected: point to "Connect ESP32 to WiFi" (grows and shrinks, and the jump bar leads to it)
     current = 0; updateJump();
     showSubscribe();   // no device chosen: Step 2 shows no message or buttons yet
