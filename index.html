@@ -725,7 +725,7 @@ function findDevices() { if (!offlineBlock()) searchDevicesOnPage(); }
 // Adding needs BreezeCheck online (the device is saved on the ESP32)
 function offlineBlock(msgId = "addMsg", then = "add a device") {
   if (client && client.connected && espOnline) { setText(msgId, ""); return false; }
-  setText(msgId, "BreezeCheck is offline - connect it first, then " + then + ".");
+  setText(msgId, "BreezeCheck is offline. Connect it first, then " + then + ".");
   if (!deviceId) popEl(connectTarget());
   return true;
 }
