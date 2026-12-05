@@ -1049,6 +1049,7 @@ async function pickKind(k) {
     const mine = myDevices().filter(m => m !== editing && m !== k + " " + pending);
     if (pendingIsMe) mine.push(k + " " + pending);
     setMyDevices(mine);
+    state.devices = state.devices.split(";").filter(d => d && d !== editing && d !== k + " " + pending).concat(k + " " + pending).join(";");   // green straight away
     pending = ""; editing = "";
     document.getElementById("kindBlock").hidden = true;
     lastDevices = null; render(); equalize();
@@ -1233,8 +1234,10 @@ async function saveAc() {
   // keep exactly what was typed (any number of decimals), minus leading zeros
   const v = document.getElementById("ac").value.trim().replace(/^(-?)0+(?=\d)/, "$1");
   if (!/^-?\d+(\.\d+)?$/.test(v)) { e.textContent = "Type the AC temperature as a number"; return; }
-  try { await post({ ac: v }); editing3 = false; showSaved(); }
-  catch (x) { e.textContent = x.message; }
+  const before = [state.ac, state.acText];
+  editing3 = false; state.ac = Number(v); state.acText = v; render();   // green straight away
+  try { await post({ ac: v }); }
+  catch (x) { editing3 = true; [state.ac, state.acText] = before; render(); e.textContent = x.message; }
 }
 // Step 4 character counter (each emoji / letter counts as 1)
 const ITEM_MAX = 240;
@@ -1250,8 +1253,10 @@ async function saveItem() {
   if (offlineBlock("itemErr", "input the name of the item")) return;
   const v = document.getElementById("item").value.trim();
   if (!v || [...v].length > ITEM_MAX) { e.textContent = "Name must be 1-" + ITEM_MAX + " characters"; return; }
-  try { await post({ item: v }); editing4 = false; showSaved(); }
-  catch (x) { e.textContent = x.message; }
+  const before = state.item;
+  editing4 = false; state.item = v; render();   // green straight away
+  try { await post({ item: v }); }
+  catch (x) { editing4 = true; state.item = before; render(); e.textContent = x.message; }
 }
 
 // Beep while an alert is active (browsers allow sound only after a tap)
