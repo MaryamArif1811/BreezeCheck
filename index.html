@@ -951,6 +951,12 @@ async function searchDevicesOnPage() {
 }
 function closeDevices() { document.getElementById("devModal").hidden = true; }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDevices(); });
+// Wi-Fi pop-up: Enter = Connect (when Connect is showing)
+document.getElementById("wifiModal").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  const go = document.getElementById("wifiGo");
+  if (!go.hidden && !go.disabled) { e.preventDefault(); go.click(); }
+});
 
 // ---- Box 2: ntfy ----
 // One-tap subscribe: Android app link, or the ntfy web app on computers.
