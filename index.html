@@ -443,6 +443,13 @@ const SHORT_MSG = "BreezeCheck is offline. Click Connect ESP32 to WiFi.";
 let checking = false;
 // "Connect ESP32 to WiFi" is grey while the ESP32 isn't plugged into this laptop.
 // (Only once Chrome has been given the port before; until then it can't tell, so the button stays blue.)
+let unpluggedAt = 0;   // just unplugged: ignore Chrome still listing the port for a moment
+function setUsbGrey(grey) {
+  const u = document.getElementById("usbBtn");
+  u.disabled = grey;
+  u.classList.toggle("usbOff", grey);
+  u.title = grey ? "Plug the ESP32 into this laptop first" : "";
+}
 async function updateUsbBtn() {
   const u = document.getElementById("usbBtn");
   if (!("serial" in navigator) || !navigator.serial.getPorts) return;
@@ -453,12 +460,12 @@ async function updateUsbBtn() {
       const i = pt.getInfo(); return i.usbVendorId === 0x1a86 || i.usbVendorId === 0x10c4;
     });
   } catch (e) {}
+  if (Date.now() - unpluggedAt < 3000) plugged = false;
   if (plugged) { try { localStorage.setItem("bc-usb-ok", "1"); } catch (e) {} }
-  const grey = known && !plugged;
-  u.disabled = grey;
-  u.classList.toggle("usbOff", grey);
-  u.title = grey ? "Plug the ESP32 into this laptop first" : "";
+  setUsbGrey((known || unpluggedAt > 0) && !plugged);
 }
+// backup: check every 2 s while not connected (quick, asks nothing)
+setInterval(() => { if (!deviceId && !sPort) updateUsbBtn(); }, 2000);
 async function checkUploaded() {
   updateUsbBtn();
   if (deviceId || checking || sPort || !("serial" in navigator)) return;
@@ -492,7 +499,7 @@ if ("serial" in navigator && typeof navigator.serial.addEventListener === "funct
   // Chrome only reports USB plug / unplug to a page that has looked at its ports,
   // so look once now (this asks nothing and shows nothing)
   try { navigator.serial.getPorts().catch(() => {}); } catch (e) {}
-  navigator.serial.addEventListener("connect", () => { updateUsbBtn(); setTimeout(checkUploaded, 1200); });   // give it a moment to start
+  navigator.serial.addEventListener("connect", () => { unpluggedAt = 0; updateUsbBtn(); setTimeout(checkUploaded, 1200); });   // give it a moment to start
   navigator.serial.addEventListener("disconnect", async ev => {
     const info = ev.target && ev.target.getInfo ? ev.target.getInfo() : {};
     if (info.usbVendorId !== undefined && info.usbVendorId !== 0x1a86 && info.usbVendorId !== 0x10c4) return;   // not the ESP32
@@ -504,7 +511,10 @@ if ("serial" in navigator && typeof navigator.serial.addEventListener === "funct
       wifiShow('<div class="title">ESP32 unplugged</div><p class="note">Plug the ESP32 back in, then click Connect ESP32 to WiFi again.</p>');
     }
     document.getElementById("conn").className = "off"; setText("conn", LONG_MSG);
-    updateUsbBtn();
+    // the ESP32 was just unplugged: grey straight away (Chrome may still list it for a moment)
+    try { localStorage.setItem("bc-usb-ok", "1"); } catch (e) {}
+    unpluggedAt = Date.now();
+    setUsbGrey(true);
   });
 }
 window.addEventListener("focus", () => checkUploaded());
