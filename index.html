@@ -1025,9 +1025,11 @@ function showNtfyPending() {
   const b = document.getElementById("b2");
   const saved = !!(state && state.ntfyDone);
   const waitingToSave = ntfyPending && !saved;              // pressed Done while offline
-  // greenish-yellow: Done pressed while offline, not saved on BreezeCheck yet
+  // greenish-yellow: Done pressed while offline. It STAYS greenish-yellow after
+  // connecting, until Done is pressed again (then it's saved and turns green)
   b.classList.toggle("pending", waitingToSave);
-  document.getElementById("ntfyPend").hidden = !waitingToSave;   // the "Done! ... offline" note
+  const online = !!(client && client.connected && espOnline);
+  document.getElementById("ntfyPend").hidden = !waitingToSave || online;   // "Done! ... offline" note only while offline
 }
 async function ntfyDone() {
   unlockAudio();
@@ -1037,12 +1039,7 @@ async function ntfyDone() {
   catch (e) { ntfyPending = true; showNtfyPending(); }
 }
 // BreezeCheck came online: save the Step 2 "Done" pressed while it was offline
-async function sendNtfyPending() {
-  if (!ntfyPending || !state || state.ntfyDone || !(client && client.connected && espOnline)) return;
-  ntfyPending = false;
-  try { await post({ ntfy: "1" }); } catch (e) { ntfyPending = true; }
-  showNtfyPending();
-}
+async function sendNtfyPending() { /* not saved by itself any more: press Done again once connected */ }
 
 // ---- Box 3 & 4 ----
 // Steps 3 and 4: after Done, show what was saved with a pencil to change it
