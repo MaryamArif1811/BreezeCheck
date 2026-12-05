@@ -8,7 +8,7 @@
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; background: #FFFFFF; }
+  html, body { margin: 0; background: #FFFFFF; overflow-anchor: none; }   /* no surprise jumps when things inside boxes change */
   body { font-family: Corbel, "Segoe UI", Candara, sans-serif; font-weight: normal; color: #160694; overflow-x: hidden; }
 
   header {
@@ -483,7 +483,7 @@ function usbPick(r, n) {
   document.getElementById("wUser").hidden = !n.enterprise; document.getElementById("wUser").value = "";
   document.getElementById("wPass").hidden = n.open; document.getElementById("wPass").value = "";
   document.getElementById("wifiGo").disabled = false;
-  (n.ssid ? (n.enterprise ? document.getElementById("wUser") : document.getElementById("wPass")) : s).focus();
+  (n.ssid ? (n.enterprise ? document.getElementById("wUser") : document.getElementById("wPass")) : s).focus({ preventScroll: true });
 }
 async function usbJoin() {
   const ssid = document.getElementById("wSsid").value.trim();
@@ -633,12 +633,26 @@ function tallestPossible() {
   fullWidth = w; fullHeight = h;
   return h;
 }
+// How tall the boxes are right now with their natural height, measured on hidden
+// copies, so the real boxes never shrink for a moment (that made the page jump)
+function naturalHeight() {
+  const w = boxes[0].offsetWidth;
+  const area = document.createElement("div");
+  area.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;width:" + w + "px";
+  document.body.appendChild(area);
+  let h = 0;
+  boxes.forEach(b => {
+    const c = b.cloneNode(true);
+    c.removeAttribute("id"); c.style.height = "auto"; c.classList.remove("pop");
+    c.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
+    area.appendChild(c); h = Math.max(h, c.offsetHeight);
+  });
+  area.remove();
+  return h;
+}
 function equalize() {
-  const fixed = tallestPossible();
-  boxes.forEach(b => b.style.height = "auto");
-  const now = Math.max(...boxes.map(b => b.offsetHeight));
-  const h = Math.max(fixed, now);          // never smaller than what's showing
-  boxes.forEach(b => b.style.height = h + "px");
+  const h = Math.max(tallestPossible(), naturalHeight());   // never smaller than what's showing
+  boxes.forEach(b => { if (b.style.height !== h + "px") b.style.height = h + "px"; });
 }
 // Keep all 4 boxes the same height: re-check whenever anything inside a box
 // appears, disappears or changes size (messages, topic row, added devices...)
@@ -763,6 +777,27 @@ function render() {
   updateJump();
 }
 
+// Glide (smooth scroll) to an element, then run "then" once the page has stopped
+// moving. Used so the orange bubbles never make the page jump.
+function glideTo(el, then) {
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  let last = -1, still = 0, tries = 0;
+  const check = () => {
+    tries++;
+    if (window.scrollY === last) still++; else { still = 0; last = window.scrollY; }
+    if (still >= 3 || tries > 60) then(); else requestAnimationFrame(check);
+  };
+  requestAnimationFrame(check);
+}
+// Show the browser's own (orange "!") bubble on an element that is already on screen
+function bubble(el, msg, events) {
+  el.setCustomValidity(msg);
+  el.focus({ preventScroll: true });
+  el.reportValidity();
+  const clear = () => { el.setCustomValidity(""); events.forEach(t => el.removeEventListener(t, clear)); };
+  events.forEach(t => el.addEventListener(t, clear));
+}
+
 // ---- "Live sensing" clicked before all steps are done ----
 // Shows the browser's own "Please fill out this field" style bubble on the first
 // thing still to do, and lists the unfinished steps under the button.
@@ -775,13 +810,7 @@ function liveClick(e) {
     setText("liveMsg", "BreezeCheck is not connected. Connect it first, then complete all the steps.");
     // the browser's own (orange "!") bubble, under "Connect ESP32 to WiFi"
     const u = document.getElementById("usbBtn");
-    if (!u.hidden) {
-      u.scrollIntoView({ block: "center" });   // jump (not glide) so the bubble isn't closed by scrolling
-      u.setCustomValidity("BreezeCheck is not connected. Connect it first, then complete all the steps.");
-      u.reportValidity();
-      const clear = () => { u.setCustomValidity(""); ["click", "blur"].forEach(t => u.removeEventListener(t, clear)); };
-      ["click", "blur"].forEach(t => u.addEventListener(t, clear));
-    }
+    if (!u.hidden) glideTo(u, () => bubble(u, "BreezeCheck is not connected. Connect it first, then complete all the steps.", ["click", "blur"]));
     return;
   }
   const missing = [0, 1, 2, 3].filter(i => !state || !isDone(i));
@@ -797,11 +826,10 @@ function liveClick(e) {
     if (input.value.trim() === "") { el = input; msg = "Please fill out this field."; }
     else { el = boxes[i].querySelector(".corner button"); msg = "Please press Done."; }
   }
-  boxes[i].classList.remove("pop"); void boxes[i].offsetWidth; boxes[i].classList.add("pop");
-  el.setCustomValidity(msg);
-  el.reportValidity();
-  const clear = () => { el.setCustomValidity(""); ["input", "click", "blur"].forEach(t => el.removeEventListener(t, clear)); };
-  ["input", "click", "blur"].forEach(t => el.addEventListener(t, clear));
+  glideTo(boxes[i], () => {
+    boxes[i].classList.remove("pop"); void boxes[i].offsetWidth; boxes[i].classList.add("pop");
+    bubble(el, msg, ["input", "click", "blur"]);
+  });
 }
 
 // ---- Box 1: Add a device ----
@@ -996,10 +1024,10 @@ function showSaved() {
 function editStep(which) {
   if (which === "ac") {
     editing3 = true; showSaved();
-    const b = document.getElementById("ac"); b.value = state.acText || state.ac; b.focus();
+    const b = document.getElementById("ac"); b.value = state.acText || state.ac; b.focus({ preventScroll: true });
   } else {
     editing4 = true; showSaved();
-    const b = document.getElementById("item"); b.value = state.item; countItem(); b.focus();
+    const b = document.getElementById("item"); b.value = state.item; countItem(); b.focus({ preventScroll: true });
   }
 }
 async function saveAc() {
