@@ -216,8 +216,8 @@
     <div class="body">
       <div class="title">Install the ntfy app on your added device</div>
       <div class="stores">
-        <a class="badge" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank"><img src="appstore-badge.svg" alt="Download on the App Store"></a>
-        <a class="badge" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank"><img src="googleplay-badge.png" alt="Get it on Google Play"></a>
+        <a class="badge" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank"><img src="appstore-badge.svg" alt="Download on the App Store" width="138" height="46"></a>
+        <a class="badge" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy" target="_blank"><img src="googleplay-badge.png" alt="Get it on Google Play" width="155" height="46"></a>
       </div>
       <p class="note pwa">Don't have a phone or tablet? <a href="https://ntfy.sh/app" target="_blank">Use ntfy in your browser</a></p>
       <p class="note" id="subNote">Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):</p>
@@ -573,9 +573,35 @@ async function post(values) {
 }
 
 // Make all boxes the same height (the tallest one)
+// All 4 boxes always have the SAME, FIXED height: the tallest any box could
+// ever get (every hidden line shown, every message showing), worked out on a
+// hidden copy. So nothing changes height when connecting, messages show, etc.
+let fullHeight = 0, fullWidth = 0;
+function tallestPossible() {
+  const w = boxes[0].offsetWidth;
+  if (w === fullWidth && fullHeight) return fullHeight;
+  const area = document.createElement("div");
+  area.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;width:" + w + "px";
+  document.body.appendChild(area);
+  let h = 0;
+  boxes.forEach(b => {
+    const c = b.cloneNode(true);
+    c.removeAttribute("id"); c.style.height = "auto"; c.classList.remove("pop");
+    c.querySelectorAll("[id]").forEach(e => e.removeAttribute("id"));
+    c.querySelectorAll("[hidden]").forEach(e => e.removeAttribute("hidden"));
+    c.querySelectorAll(".err, .note:empty").forEach(e => { if (!e.textContent.trim()) e.textContent = "BreezeCheck is offline. Connect it first, then input the name of the item."; });
+    area.appendChild(c);
+    h = Math.max(h, c.offsetHeight);
+  });
+  area.remove();
+  fullWidth = w; fullHeight = h;
+  return h;
+}
 function equalize() {
+  const fixed = tallestPossible();
   boxes.forEach(b => b.style.height = "auto");
-  const h = Math.max(...boxes.map(b => b.offsetHeight));
+  const now = Math.max(...boxes.map(b => b.offsetHeight));
+  const h = Math.max(fixed, now);          // never smaller than what's showing
   boxes.forEach(b => b.style.height = h + "px");
 }
 // Keep all 4 boxes the same height: re-check whenever anything inside a box
@@ -584,6 +610,9 @@ let eqFrame = 0;
 const eqWatch = new ResizeObserver(() => { cancelAnimationFrame(eqFrame); eqFrame = requestAnimationFrame(equalize); });
 boxes.forEach(b => b.querySelectorAll(".body > *, .corner").forEach(el => eqWatch.observe(el)));
 window.addEventListener("resize", () => requestAnimationFrame(equalize));
+// work it out again once fonts and pictures have fully loaded
+window.addEventListener("load", () => { fullWidth = 0; equalize(); });
+if (document.fonts) document.fonts.ready.then(() => { fullWidth = 0; equalize(); });
 equalize();
 
 // Only change text when it actually changed (avoids flicker)
