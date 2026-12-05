@@ -816,7 +816,6 @@ async function ntfyDone() {
   if (offlineBlock("ntfyErr", "subscribe in ntfy")) return;
   try { await post({ ntfy: "1" }); } catch (e) { setText("ntfyErr", e.message); }
 }
-function alertBox(m) { setText("conn", m); document.getElementById("conn").className = "off"; }
 
 // ---- Box 3 & 4 ----
 async function saveAc() {
