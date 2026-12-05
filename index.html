@@ -105,7 +105,9 @@
   /* Live sensing panel */
   .nav { font-size: 1.15rem; padding: 11px 28px; transition: background .4s; }
   .nav.locked { background: #b9b9c6; color: #FFFFFF; cursor: not-allowed; }
-  #liveMsg { color: #c00000; text-align: center; margin: -10px 0 0; min-height: 1em; }
+  /* fixed space for up to 3 lines, so the line below never moves when a message shows */
+  #liveMsg { color: #c00000; text-align: center; margin: -10px 0 0; width: min(560px, 92vw);
+             line-height: 1.35; height: calc(3 * 1.35em); overflow: hidden; }
   /* "Add a device" pop-up */
   .modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 16px;
            background: rgba(255, 255, 255, .35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
