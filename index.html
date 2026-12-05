@@ -164,7 +164,7 @@
   footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
   #connRow { width: min(560px, 92vw); display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: -12px 0 -4px; }
   #connRow #conn { margin: 0; width: auto; }
-  #usbBtn.usbOff { background: #b9b9c6; color: #FFFFFF; }   /* no ESP32 plugged in (still clickable) */
+  #usbBtn.usbOff { background: #b9b9c6; color: #FFFFFF; cursor: not-allowed; }   /* no ESP32 plugged in: does nothing */
   /* "Connect ESP32 to WiFi" always goes on the line under the message */
   #connRow:has(#usbBtn:not([hidden])) #conn { flex-basis: 100%; text-align: center; }
   /* Connect box: ID box sits on the same line as its Done button */
@@ -447,9 +447,15 @@ let checking = false;
 // Plug-in / unplug signals from Chrome decide it; at the start, the ports Chrome lists.
 // Grey is only a hint: it can still be clicked (a new laptop needs that click once).
 let usbPresent = null;   // null = not known yet
+let usbGrey = false;
+function usbKnown() { try { return localStorage.getItem("bc-usb-seen") === "1"; } catch (e) { return false; } }
 function setUsbGrey(grey) {
+  // never grey on a laptop where Chrome hasn't seen the ESP32 yet (the first click gives Chrome the port)
+  if (grey && !usbKnown()) grey = false;
+  usbGrey = grey;
   const u = document.getElementById("usbBtn");
   u.classList.toggle("usbOff", grey);
+  u.setAttribute("aria-disabled", grey ? "true" : "false");
   u.title = grey ? "Plug the ESP32 into this laptop" : "";
 }
 async function updateUsbBtn() {
@@ -461,6 +467,7 @@ async function updateUsbBtn() {
       });
     } catch (e) { usbPresent = false; }
   }
+  if (usbPresent) { try { localStorage.setItem("bc-usb-seen", "1"); } catch (e) {} }
   setUsbGrey(!usbPresent);
 }
 async function checkUploaded() {
@@ -514,10 +521,12 @@ if ("serial" in navigator && typeof navigator.serial.addEventListener === "funct
 window.addEventListener("focus", () => checkUploaded());
 
 async function usbSetup() {
+  if (usbGrey) return;                      // grey = no ESP32 plugged in: do nothing
   if (sPort) await sClose();                                // our own earlier connection still open: close it first
   try {
     sPort = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1a86 }, { usbVendorId: 0x10c4 }] });
     usbPresent = true; setUsbGrey(false);
+    try { localStorage.setItem("bc-usb-seen", "1"); } catch (e) {}
   } catch (e) { return; }                                   // pop-up closed without choosing
   try {
     await sPort.open({ baudRate: 115200 });
@@ -796,7 +805,10 @@ function connectTarget() {
   const u = document.getElementById("usbBtn");
   return u.hidden ? document.getElementById("connRow") : u;
 }
-function popEl(el) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+function popEl(el) {
+  if (el.id === "usbBtn" && usbGrey) return;   // grey button: no animation
+  el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop");
+}
 function updateJump() {
   const bar = document.getElementById("jump");
   if (current < 0 || !boxes[current]) { bar.classList.remove("show"); return; }
@@ -812,7 +824,7 @@ function jumpToStep() {
   if (current < 0) return;
   const b = deviceId ? boxes[current] : connectTarget();
   b.scrollIntoView({ behavior: "smooth", block: "center" });
-  setTimeout(() => { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }, 500);
+  setTimeout(() => popEl(b), 500);
 }
 window.addEventListener("scroll", updateJump, { passive: true });
 window.addEventListener("resize", updateJump);
