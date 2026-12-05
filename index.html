@@ -135,8 +135,9 @@
   .nameRow { display: flex; gap: 10px; align-items: center; }
   .nameRow input { flex: 1; min-width: 0; height: 38px; padding: 0 16px; }
   /* Wi-Fi pop-up: Cancel then Connect, side by side, same width */
-  .modalBtns { display: flex; gap: 10px; justify-content: flex-end; }
-  .modalBtns button { width: 120px; height: 38px; box-sizing: border-box; padding: 0; }
+  /* same height and padding as the Done buttons; both exactly as wide as the wider one */
+  .modalBtns { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-self: flex-end; }
+  .modalBtns button { height: 38px; box-sizing: border-box; padding: 0 22px; min-width: 86px; white-space: nowrap; }
   .whiteBtn, #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
   /* added devices, each with a white "Remove" button (blue outline; green once Step 1 is done) */
   .addedRow { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 8px; }
