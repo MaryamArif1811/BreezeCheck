@@ -489,9 +489,6 @@ void manageWifi() {
     Serial.println("BC:OK:" + deviceId + ":" + toHex(pendingSsid));
     Serial.println("Connected to " + pendingSsid + "! BreezeCheck website:");
     Serial.println("   " + websiteLink());
-    if (ntfyDone)
-      sendNtfy("BreezeCheck is online", "Connected to " + pendingSsid + ". Tap to open the website.",
-               "default", "white_check_mark", false, websiteLink());
   } else if (millis() - connectStartedAt > (pendingUser.length() ? 35000UL : 20000UL)) {
     connectState = 3;
     WiFi.disconnect();
