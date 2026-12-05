@@ -337,7 +337,7 @@
 
 <script>
 const boxes = ["b1", "b2", "b3", "b4"].map(id => document.getElementById(id));
-let state = null, current = -1, filledInputs = false, searching = false;
+let state = null, current = -1, filledInputs = false, searching = false, prevDone = null, lastNext = -2;
 let audioCtx = null;
 
 // A friendly name for this device, e.g. "Android phone", "iPhone", "Windows PC"
@@ -682,9 +682,9 @@ function typing() { const a = document.activeElement; return a && a.tagName === 
 let lastDevices = null, lastGps = null, needEqualize = true, hadValues = false;
 
 // Scroll to a box, enlarge it, then back to normal size (never while typing)
-function spotlight(i) {
+function spotlight(i, always) {
   const b = boxes[i];
-  if (!typing()) b.scrollIntoView({ behavior: "smooth", block: "center" });
+  if (always || !typing()) b.scrollIntoView({ behavior: "smooth", block: "center" });
   setTimeout(() => { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }, 500);
 }
 
@@ -780,10 +780,21 @@ function render() {
   toLive.classList.toggle("locked", next !== -1);
   toLive.setAttribute("aria-disabled", next !== -1 ? "true" : "false");
   if (next === -1) setText("liveMsg", "");
-  if (next !== current) {
+  // A step was just completed: glide to the NEXT unfinished step after it
+  // (or back to the first unfinished one), with the grow-and-shrink animation
+  const doneNow = [0, 1, 2, 3].map(i => isDone(i));
+  const justDone = prevDone ? doneNow.findIndex((d, i) => d && !prevDone[i]) : -1;
+  prevDone = doneNow;
+  if (justDone >= 0 && next >= 0) {
+    const after = [0, 1, 2, 3].find(i => i > justDone && !doneNow[i]);
+    current = after !== undefined ? after : next;
+    if (document.activeElement && document.activeElement.tagName === "INPUT") document.activeElement.blur();
+    spotlight(current, true);
+  } else if (next !== lastNext) {          // first unfinished step changed (e.g. page just opened)
     current = next;
     if (next >= 0) spotlight(next);
   }
+  lastNext = next;
 
   if (needEqualize) { needEqualize = false; equalize(); }
   updateJump();
@@ -919,7 +930,7 @@ async function searchDevicesOnPage() {
   const c = document.getElementById("devList");
   modal.hidden = false;
   c.innerHTML = '<div class="title">Looking for devices</div><div class="searching"><div class="spinner"></div><span>Searching the WiFi for devices...</span></div>' +
-                '<p class="note" style="margin-top:12px">Devices on the same WiFi as BreezeCheck show up here. This takes about 10 seconds.</p>';
+                '<p class="note" style="margin-top:12px">Devices on the same WiFi as BreezeCheck show up here. This should take about 10 seconds.</p>';
   let names = [], online = !!(client && client.connected && espOnline);
   if (online) {
     wifiFound = null;
