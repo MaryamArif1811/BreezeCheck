@@ -444,8 +444,13 @@ async function usbSetup() {
   wifiShow('<div class="title">Talking to BreezeCheck</div><p class="searching"><span class="spinner"></span><span>Connecting...</span></p>');
   let hi = null;
   for (let i = 0; i < 15 && !hi && sPort; i++) { await sSend("BC:HELLO"); hi = await sWait(l => l.startsWith("BC:HI:"), 1000); }
-  if (!hi) { wifiShow('<div class="title">BreezeCheck isn\'t answering</div><p class="note">Check the BreezeCheck code is uploaded and you picked USB-SERIAL CH340. Press EN on the ESP32 and try again.</p>'); await sClose(); return; }
+  if (!hi) { wifiShow('<div class="title">BreezeCheck isn\'t answering</div><p class="note">Upload BreezeCheck.ino in Arduino IDE (board: ESP32 Dev Module, port: COM7, then click the → arrow at the top left), close Serial Monitor, then try again. Also check you picked USB-SERIAL CH340.</p>'); await sClose(); return; }
   const p = hi.split(":");
+  // older BreezeCheck.ino (or one without a version number): ask to upload the latest
+  if (Number(p[5]) !== LATEST_CODE) {
+    wifiShow('<div class="title">Older BreezeCheck.ino</div><p class="note">This ESP32 has an older version of BreezeCheck.ino. Upload BreezeCheck.ino in Arduino IDE (board: ESP32 Dev Module, port: COM7, then click the → arrow at the top left), close Serial Monitor, then try again.</p>');
+    await sClose(); return;
+  }
   if (p[2] === "1") return usbDone(p[3], fromHex(p[4] || ""));   // already on WiFi
   usbScan();
 }
@@ -551,7 +556,7 @@ function startLink() {
   if (!deviceId) {
     document.getElementById("discBtn").hidden = true;
     const e = document.getElementById("conn"); e.className = "off";
-    setText("conn", "BreezeCheck is offline. Plug the ESP32 into this laptop, upload BreezeCheck.ino in Arduino IDE (board: ESP32 Dev Module, port: COM7, then click the → arrow at the top left), then come back here and connect it to WiFi.");
+    setText("conn", "BreezeCheck is offline. Click Connect ESP32 to WiFi.");
     // Not connected: point to "Connect ESP32 to WiFi" (grows and shrinks, and the jump bar leads to it)
     current = 0; updateJump();
     showSubscribe();   // no device chosen: Step 2 shows no message or buttons yet
@@ -605,7 +610,7 @@ function clearOfflineMsgs() {
   });
 }
 // The latest BreezeCheck.ino version (must match CODE_VERSION in BreezeCheck.ino)
-const LATEST_CODE = 6;
+const LATEST_CODE = 7;
 function updateConn() {
   if (leaving) return;   // keep showing "Disconnecting..."
   const e = document.getElementById("conn");

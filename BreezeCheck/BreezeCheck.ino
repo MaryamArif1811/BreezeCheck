@@ -48,7 +48,7 @@
 
 // ---- The BreezeCheck website ----
 const char* WEBSITE_URL = "https://maryamarif1811.github.io/BreezeCheck/";
-const int   CODE_VERSION = 6;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
+const int   CODE_VERSION = 7;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
 
 // ---- Message service linking the ESP32 and the website ----
 const char* MQTT_HOST = "broker.hivemq.com";
@@ -409,7 +409,7 @@ void manageMqtt() {
 // ---- WiFi setup from the website over the USB cable ----
 //  The website ("Connect ESP32 to WiFi" button) sends lines like these over USB.
 //  Text values are sent as hex so any WiFi name or password works.
-//    BC:HELLO                         -> BC:HI:<1 if on WiFi>:<ID>:<WiFi name hex>
+//    BC:HELLO                         -> BC:HI:<1 if on WiFi>:<ID>:<WiFi name hex>:<code version>
 //    BC:SCAN                          -> BC:NET:<name hex>:<signal>:<open 1/0>:<username 1/0> ... BC:SCANDONE
 //    BC:CONNECT:<name>:<user>:<pass>  -> BC:CONNECTING, then BC:OK:<ID>:<name hex> or BC:FAIL
 
@@ -438,7 +438,7 @@ void startConnecting(const String& ssid, const String& user, const String& pass)
 void handleSerialCommand(const String& line) {
   if (line == "BC:HELLO") {
     bool on = WiFi.status() == WL_CONNECTED;
-    Serial.println("BC:HI:" + String(on ? 1 : 0) + ":" + deviceId + ":" + (on ? toHex(WiFi.SSID()) : String("")));
+    Serial.println("BC:HI:" + String(on ? 1 : 0) + ":" + deviceId + ":" + (on ? toHex(WiFi.SSID()) : String("")) + ":" + String(CODE_VERSION));
   } else if (line == "BC:SCAN") {
     int n = WiFi.scanNetworks();
     for (int i = 0; i < n; i++) {
