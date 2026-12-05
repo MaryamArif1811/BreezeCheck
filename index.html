@@ -458,12 +458,14 @@ function setUsbGrey(grey) {
 async function updateUsbBtn() {
   if (!("serial" in navigator) || !navigator.serial.getPorts) return;
   if (sPort) { usbPresent = true; setUsbGrey(false); return; }   // we're using it right now
+  const was = usbPresent;
   try {
     usbPresent = (await navigator.serial.getPorts()).some(pt => {
       const i = pt.getInfo(); return i.usbVendorId === 0x1a86 || i.usbVendorId === 0x10c4;
     });
   } catch (e) { usbPresent = false; }
   setUsbGrey(!usbPresent);
+  if (usbPresent && was === false) { if (!deviceId) popEl(document.getElementById("usbBtn")); checkUploaded(); setTimeout(checkUploaded, 2500); }   // just plugged in: check its code straight away (and once more in case it was still starting)
 }
 updateUsbBtn();
 setInterval(updateUsbBtn, 1000);   // grey while the ESP32 isn't plugged in, blue as soon as it is
@@ -484,7 +486,7 @@ async function checkUploaded() {
         sWriter = sPort.writable.getWriter(); sReader = sPort.readable.getReader(); sStop = false; sBuf = "";
         sReadLoop();
         let hi = null;
-        for (let i = 0; i < 4 && !hi; i++) { await sSend("BC:HELLO"); hi = await sWait(l => l.startsWith("BC:HI:"), 800); }
+        for (let i = 0; i < 12 && !hi; i++) { await sSend("BC:HELLO"); hi = await sWait(l => l.startsWith("BC:HI:"), 300); }   // keeps asking while it starts up
         if (hi && Number(hi.split(":")[5]) === LATEST_CODE) ok = true;
       } catch (e) {}
       await sClose();
@@ -500,7 +502,7 @@ if ("serial" in navigator && typeof navigator.serial.addEventListener === "funct
   // Chrome only reports USB plug / unplug to a page that has looked at its ports,
   // so look once now (this asks nothing and shows nothing)
   try { navigator.serial.getPorts().catch(() => {}); } catch (e) {}
-  navigator.serial.addEventListener("connect", () => { usbPresent = true; updateUsbBtn(); setTimeout(checkUploaded, 1200); });   // give it a moment to start
+  navigator.serial.addEventListener("connect", () => updateUsbBtn());
   navigator.serial.addEventListener("disconnect", async ev => {
     const info = ev.target && ev.target.getInfo ? ev.target.getInfo() : {};
     if (info.usbVendorId !== undefined && info.usbVendorId !== 0x1a86 && info.usbVendorId !== 0x10c4) return;   // not the ESP32
