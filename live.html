@@ -439,6 +439,15 @@ window.addEventListener("resize", equalize);
 if (document.fonts) document.fonts.ready.then(equalize);
 
 startLink();
+
+// ESP32 unplugged from this laptop's USB: go to the disconnected page straight away
+if ("serial" in navigator) {
+  navigator.serial.addEventListener("disconnect", e => {
+    const i = e.target && e.target.getInfo ? e.target.getInfo() : {};
+    if (i.usbVendorId !== undefined && i.usbVendorId !== 0x1a86 && i.usbVendorId !== 0x10c4) return;   // not the ESP32
+    if (!leaving) { leaving = true; try { client.end(true); } catch (x) {} location.replace("disconnected.html"); }
+  });
+}
 </script>
 </body>
 </html>

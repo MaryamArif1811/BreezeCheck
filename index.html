@@ -470,8 +470,11 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) chec
 // ESP32 plugged in / unplugged (for ports Chrome already has permission for): update straight away
 if ("serial" in navigator) {
   navigator.serial.addEventListener("connect", () => setTimeout(checkUploaded, 1200));   // give it a moment to start
-  navigator.serial.addEventListener("disconnect", async () => {
-    if (deviceId) return;
+  navigator.serial.addEventListener("disconnect", async ev => {
+    const info = ev.target && ev.target.getInfo ? ev.target.getInfo() : {};
+    if (info.usbVendorId !== undefined && info.usbVendorId !== 0x1a86 && info.usbVendorId !== 0x10c4) return;   // not the ESP32
+    // connected and the ESP32 is unplugged from this laptop: go to the disconnected page straight away
+    if (deviceId) { if (!leaving) { leaving = true; try { client.end(true); } catch (e) {} location.replace("disconnected.html"); } return; }
     // unplugged while the Wi-Fi pop-up was using it: stop and say so
     if (sPort && !checking && !document.getElementById("wifiModal").hidden) {
       await sClose();
