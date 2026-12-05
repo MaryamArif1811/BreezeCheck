@@ -48,6 +48,7 @@
 
 // ---- The BreezeCheck website ----
 const char* WEBSITE_URL = "https://maryamarif1811.github.io/BreezeCheck/";
+const int   CODE_VERSION = 6;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
 
 // ---- Message service linking the ESP32 and the website ----
 const char* MQTT_HOST = "broker.hivemq.com";
@@ -311,6 +312,7 @@ void publishStatus() {
   j += "\"approxPlace\":\"" + jsonEscape(approxPlace) + "\",";
   j += "\"sats\":"      + String(gps.satellites.isValid() ? gps.satellites.value() : 0) + ",";
   j += "\"wifi\":\""    + jsonEscape(WiFi.SSID()) + "\",";
+  j += "\"version\":"   + String(CODE_VERSION) + ",";
   j += "\"uptime\":"    + String(millis() / 1000);
   j += "}";
   mqtt.publish((mqttBase + "/status").c_str(), j.c_str(), true);
@@ -515,6 +517,18 @@ void manageWifi() {
 
 // Website pressed "Disconnect": leave the WiFi, forget everything, and turn the
 // ESP32 ready to be connected again with "Connect ESP32 to WiFi".
+// A new random BreezeCheck ID for each session (each restart and each Disconnect).
+// It's used for the website link and the ntfy topic.
+void newSessionId() {
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%04x%08x", (unsigned)(esp_random() & 0xFFFF), (unsigned)esp_random());
+  deviceId  = buf;
+  ntfyTopic = "breezecheck-" + deviceId;
+  mqttBase  = "breezecheck/" + deviceId;
+  Serial.println("BreezeCheck ID: " + deviceId);
+  Serial.println("Website: " + websiteLink());
+}
+
 void disconnectSession() {
   disconnectAsked = false;
   if (mdnsStarted) { MDNS.end(); mdnsStarted = false; }
@@ -528,6 +542,7 @@ void disconnectSession() {
   alertActive = false; connectState = 0; pendingSsid = ""; pendingPass = ""; pendingUser = "";
   WiFi.disconnect(false, true);   // leave the WiFi AND forget it, so it can't rejoin by itself
   delay(200);
+  newSessionId();                 // next connection gets a new ID
 }
 
 // ----------------------------------------------------------------------
@@ -588,15 +603,7 @@ void setup() {
   prefs.clear();
   prefs.end();
 
-  // Unique ID from this ESP32's chip: used for the website link and ntfy
-  uint64_t chip = ESP.getEfuseMac();
-  char buf[16];
-  snprintf(buf, sizeof(buf), "%04x%08x", (unsigned)(chip >> 32) & 0xFFFF, (unsigned)(chip & 0xFFFFFFFF));
-  deviceId  = buf;
-  ntfyTopic = "breezecheck-" + deviceId;
-  mqttBase  = "breezecheck/" + deviceId;
-  Serial.println("BreezeCheck ID: " + deviceId);
-  Serial.println("Website: " + websiteLink());
+  newSessionId();   // a new random ID every time BreezeCheck starts
 
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onMqttMessage);

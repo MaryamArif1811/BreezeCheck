@@ -604,12 +604,17 @@ function clearOfflineMsgs() {
     if (el && /offline|not connected|didn't answer/i.test(el.textContent)) el.textContent = "";
   });
 }
+// The latest BreezeCheck.ino version (must match CODE_VERSION in BreezeCheck.ino)
+const LATEST_CODE = 6;
 function updateConn() {
   if (leaving) return;   // keep showing "Disconnecting..."
   const e = document.getElementById("conn");
   const fresh = Date.now() - lastStatusAt < 15000;
   if (!client || !client.connected) { e.className = "off"; setText("conn", "Connecting to the internet..."); }
   else if (!espOnline || !fresh) { e.className = "off"; setText("conn", "BreezeCheck is offline - check that it's switched on and set up on WiFi."); }
+  else if (state && state.version !== LATEST_CODE) {   // older BreezeCheck.ino on the ESP32
+    e.className = "off"; setText("conn", "BreezeCheck is online, but it has an older BreezeCheck.ino. Please upload the latest one.");
+  }
   else { e.className = ""; clearOfflineMsgs(); setText("conn", "BreezeCheck is online" + (state && state.wifi ? " (on " + state.wifi + ")" : "")); }
 }
 
