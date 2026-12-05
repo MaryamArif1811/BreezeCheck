@@ -448,10 +448,7 @@ let checking = false;
 // Grey is only a hint: it can still be clicked (a new laptop needs that click once).
 let usbPresent = null;   // null = not known yet
 let usbGrey = false;
-function usbKnown() { try { return localStorage.getItem("bc-usb-seen") === "1"; } catch (e) { return false; } }
 function setUsbGrey(grey) {
-  // never grey on a laptop where Chrome hasn't seen the ESP32 yet (the first click gives Chrome the port)
-  if (grey && !usbKnown()) grey = false;
   usbGrey = grey;
   const u = document.getElementById("usbBtn");
   u.classList.toggle("usbOff", grey);
@@ -460,16 +457,16 @@ function setUsbGrey(grey) {
 }
 async function updateUsbBtn() {
   if (!("serial" in navigator) || !navigator.serial.getPorts) return;
-  if (usbPresent === null) {
-    try {
-      usbPresent = (await navigator.serial.getPorts()).some(pt => {
-        const i = pt.getInfo(); return i.usbVendorId === 0x1a86 || i.usbVendorId === 0x10c4;
-      });
-    } catch (e) { usbPresent = false; }
-  }
-  if (usbPresent) { try { localStorage.setItem("bc-usb-seen", "1"); } catch (e) {} }
+  if (sPort) { usbPresent = true; setUsbGrey(false); return; }   // we're using it right now
+  try {
+    usbPresent = (await navigator.serial.getPorts()).some(pt => {
+      const i = pt.getInfo(); return i.usbVendorId === 0x1a86 || i.usbVendorId === 0x10c4;
+    });
+  } catch (e) { usbPresent = false; }
   setUsbGrey(!usbPresent);
 }
+updateUsbBtn();
+setInterval(updateUsbBtn, 1000);   // grey while the ESP32 isn't plugged in, blue as soon as it is
 async function checkUploaded() {
   updateUsbBtn();
   if (deviceId || checking || sPort || !("serial" in navigator)) return;
@@ -526,7 +523,6 @@ async function usbSetup() {
   try {
     sPort = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1a86 }, { usbVendorId: 0x10c4 }] });
     usbPresent = true; setUsbGrey(false);
-    try { localStorage.setItem("bc-usb-seen", "1"); } catch (e) {}
   } catch (e) { return; }                                   // pop-up closed without choosing
   try {
     await sPort.open({ baudRate: 115200 });
