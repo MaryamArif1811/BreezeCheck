@@ -134,6 +134,9 @@
   .typeRow button.sel { background: var(--c); color: #FFFFFF; }
   .nameRow { display: flex; gap: 10px; align-items: center; }
   .nameRow input { flex: 1; min-width: 0; height: 38px; padding: 0 16px; }
+  /* Wi-Fi pop-up: Cancel then Connect, side by side, same width */
+  .modalBtns { display: flex; gap: 10px; justify-content: flex-end; }
+  .modalBtns button { width: 120px; height: 38px; box-sizing: border-box; padding: 0; }
   .whiteBtn, #devCancel { background: #FFFFFF; color: #160694; border: 3px solid #160694; }
   /* added devices, each with a white "Remove" button (blue outline; green once Step 1 is done) */
   .addedRow { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 8px; }
@@ -300,8 +303,10 @@
     <div class="body" id="wifiBody"></div>
     <div class="corner">
       <svg viewBox="-7 0 64 64"><path d="M8 26a34 34 0 0 1 48 0"/><path d="M16 34a22 22 0 0 1 32 0"/><path d="M24 42a10 10 0 0 1 16 0"/><circle cx="32" cy="50" r="3"/></svg>
-      <button id="wifiGo" hidden>Connect</button>
-      <button id="wifiCancel" class="whiteBtn" onclick="closeWifi()">Cancel</button>
+      <div class="modalBtns">
+        <button id="wifiCancel" class="whiteBtn" onclick="closeWifi()">Cancel</button>
+        <button id="wifiGo" hidden>Connect</button>
+      </div>
     </div>
   </section>
 </div>
@@ -802,12 +807,18 @@ let b1Intro = "";
 async function removeDevice(name, btn) {
   if (offlineBlock("addMsg", "remove a device")) return;
   btn.disabled = true;
-  try { await post({ removeDevice: name }); lastDevices = null; render(); }
+  try { await post({ removeDevice: name }); setMyDevices(myDevices().filter(m => m !== name)); lastDevices = null; render(); }
   catch (e) { btn.disabled = false; setText("addMsg", e.message); }
 }
-function selectDevice(name) {
+// Devices added FROM this browser as "(this device)" are remembered here, so
+// Step 2 knows to show Subscribe (this device) or Copy (a different device)
+let pendingIsMe = false;
+function myDevices() { try { return JSON.parse(localStorage.getItem("bc-me-" + deviceId) || "[]"); } catch (e) { return []; } }
+function setMyDevices(list) { try { localStorage.setItem("bc-me-" + deviceId, JSON.stringify(list)); } catch (e) {} }
+function selectDevice(name, isMe) {
   closeDevices();
   pending = name;
+  pendingIsMe = isMe === undefined ? myDevices().some(m => m.replace(/^(📱|💻) /, "") === name) : isMe;
   setText("pendingName", name);
   setText("kindMsg", "");
   document.getElementById("tPhone").classList.remove("sel");
@@ -822,6 +833,9 @@ async function pickKind(k) {
   try {
     if (editing && editing !== k + " " + pending) await post({ removeDevice: editing });
     await post({ addDevice: k + " " + pending });
+    const mine = myDevices().filter(m => m !== editing && m !== k + " " + pending);
+    if (pendingIsMe) mine.push(k + " " + pending);
+    setMyDevices(mine);
     pending = ""; editing = "";
     document.getElementById("kindBlock").hidden = true;
     lastDevices = null; render(); equalize();
@@ -873,7 +887,7 @@ async function searchDevicesOnPage() {
     const row = document.createElement("div"); row.className = "dev";
     const span = document.createElement("span"); span.textContent = d.name + (d.me ? " (this device)" : "");
     const btn = document.createElement("button"); btn.textContent = "Add";
-    btn.onclick = () => selectDevice(d.name);
+    btn.onclick = () => selectDevice(d.name, !!d.me);
     row.appendChild(span); row.appendChild(btn); c.appendChild(row);
   });
   const other = document.createElement("p"); other.className = "note";
@@ -891,15 +905,17 @@ const isAndroid = /Android/.test(navigator.userAgent);
 function subscribeTopic() {
   if (!deviceId) return;
   const topic = "breezecheck-" + deviceId;
-  window.open(isAndroid && addedKind() !== "computer" ? "ntfy://ntfy.sh/" + topic : "https://ntfy.sh/" + topic, "_blank");
+  window.open(isAndroid ? "ntfy://ntfy.sh/" + topic : "https://ntfy.sh/" + topic, "_blank");   // Android: opens the ntfy app
 }
 // Last device added in Step 1: "computer", "phone" or "" (not known)
-// Kinds of the devices added in Step 1: "phone", "computer", "both" or "" (none yet)
+// Devices added in Step 1: "this" (the device you're on now), "other" (a different
+// device), "both", or "" (none yet). This device -> Subscribe; other -> Copy.
 function addedKind() {
   if (!state || !state.devices) return "";
-  const list = state.devices.split(";");
-  const phone = list.some(d => d.startsWith("📱")), comp = list.some(d => d.startsWith("💻"));
-  return phone && comp ? "both" : phone ? "phone" : comp ? "computer" : "";
+  const mine = myDevices();
+  const list = state.devices.split(";").filter(Boolean);
+  const me = list.some(d => mine.includes(d)), other = list.some(d => !mine.includes(d));
+  return me && other ? "both" : me ? "this" : other ? "other" : "";
 }
 function showSubscribe() {
   const kind = addedKind();
@@ -908,15 +924,15 @@ function showSubscribe() {
   note.hidden = !kind;
   document.querySelector("#b2 .pwa").hidden = !kind;          // "Don't have a phone or tablet?..."
   document.querySelector("#b2 .topicRow").hidden = !kind;     // topic box + Copy / Subscribe
-  note.innerHTML = kind === "phone"
+  note.innerHTML = kind === "other"
     ? "Open ntfy, tap <b>+</b>, paste this topic and tap <b>Subscribe</b>:"
     : kind === "both"
-    ? "On a phone or tablet: open ntfy, tap <b>+</b>, paste this topic and tap <b>Subscribe</b>. On a computer: tap <b>Subscribe</b>:"
+    ? "On this device: tap <b>Subscribe</b>. On your other device: open ntfy, tap <b>+</b>, paste this topic and tap <b>Subscribe</b>:"
     : "Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):";
   const topic = (state && state.topic) || (deviceId ? "breezecheck-" + deviceId : "");
   document.getElementById("topic").value = kind && topic ? topic : "...";   // ntfy topic = breezecheck-<ID>
-  document.getElementById("subBtn").hidden = !(kind === "computer" || kind === "both") || !deviceId;
-  document.getElementById("copyBtn").hidden = !(kind === "phone" || kind === "both");
+  document.getElementById("subBtn").hidden = !(kind === "this" || kind === "both") || !deviceId;
+  document.getElementById("copyBtn").hidden = !(kind === "other" || kind === "both");
 }
 
 function copyTopic() {
