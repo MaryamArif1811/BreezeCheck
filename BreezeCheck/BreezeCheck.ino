@@ -48,7 +48,7 @@
 
 // ---- The BreezeCheck website ----
 const char* WEBSITE_URL = "https://maryamarif1811.github.io/BreezeCheck/";
-const int   CODE_VERSION = 11;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
+const int   CODE_VERSION = 12;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
 
 // ---- Message service linking the ESP32 and the website ----
 const char* MQTT_HOST = "broker.hivemq.com";
@@ -256,11 +256,26 @@ void fetchApproxLocation() {
 //  Alert logic
 // ======================================================================
 
+// Live sensing starts with the window already open: give the user 1 minute to close it
+// before the first alert. Only that first time - after that, alerts are instant.
+const unsigned long FIRST_OPEN_GRACE_MS = 60000UL;
+bool          wasReady   = false;
+bool          inGrace    = false;
+unsigned long graceStart = 0;
+
 void checkAlert() {
   bool ready = acOn && !isnan(AC_temperature) && Item_name.length() > 0;
   isHot = ready && !isnan(roomTemperature) &&
           (roomTemperature - AC_temperature) >= MIN_DIFFERENCE;
-  bool shouldAlert = ready && isOpen && isHot;
+
+  if (ready && !wasReady && isOpen) {          // live sensing just started and it's already open
+    inGrace = true; graceStart = millis();
+    Serial.println("Already open: waiting 1 minute before alerting");
+  }
+  wasReady = ready;
+  if (inGrace && (!isOpen || !ready || millis() - graceStart >= FIRST_OPEN_GRACE_MS)) inGrace = false;
+
+  bool shouldAlert = ready && isOpen && isHot && !inGrace;
 
   if (shouldAlert) {
     if (!alertActive || millis() - lastAlertSent >= REMIND_EVERY_MS) {
