@@ -218,6 +218,7 @@
       </div>
       <p class="note pwa">Don't have a phone or tablet? <a href="https://ntfy.sh/app" target="_blank">Use ntfy in your browser</a></p>
       <p class="note" id="subNote">Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):</p>
+      <p class="err" id="ntfyErr"></p>
       <div class="row topicRow">
         <input id="topic" class="topic" readonly value="...">
         <button onclick="copyTopic()" id="copyBtn">Copy</button>
@@ -510,6 +511,7 @@ function startLink() {
     setText("conn", "BreezeCheck is offline. Plug the ESP32 into this laptop, upload BreezeCheck.ino in Arduino IDE (board: ESP32 Dev Module, port: COM7, then click the → arrow at the top left), then come back here and connect it to WiFi.");
     // Not connected: point to "Connect ESP32 to WiFi" (grows and shrinks, and the jump bar leads to it)
     current = 0; updateJump();
+    showSubscribe();   // no device chosen: Step 2 shows no message or buttons yet
     setTimeout(() => popEl(connectTarget()), 500);
     return;
   }
@@ -846,7 +848,11 @@ function copyTopic() {
   t.select(); t.setSelectionRange(0, 99);
   try { document.execCommand("copy"); document.getElementById("copyBtn").textContent = "Copied"; } catch (e) {}
 }
-async function ntfyDone() { unlockAudio(); try { await post({ ntfy: "1" }); } catch (e) { alertBox(e.message); } }
+async function ntfyDone() {
+  unlockAudio();
+  if (offlineBlock("ntfyErr", "subscribe in ntfy")) return;
+  try { await post({ ntfy: "1" }); } catch (e) { setText("ntfyErr", e.message); }
+}
 function alertBox(m) { setText("conn", m); document.getElementById("conn").className = "off"; }
 
 // ---- Box 3 & 4 ----
