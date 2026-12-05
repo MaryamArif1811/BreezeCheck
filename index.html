@@ -392,6 +392,7 @@ function wifiShow(html, goText, goFn) {
 async function closeWifi() { document.getElementById("wifiModal").hidden = true; if (sPort) await sClose(); }
 
 async function usbSetup() {
+  if (sPort) await sClose();                                // our own earlier connection still open: close it first
   try {
     sPort = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x1a86 }, { usbVendorId: 0x10c4 }] });
   } catch (e) { return; }                                   // pop-up closed without choosing
