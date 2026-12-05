@@ -48,7 +48,7 @@
 
 // ---- The BreezeCheck website ----
 const char* WEBSITE_URL = "https://maryamarif1811.github.io/BreezeCheck/";
-const int   CODE_VERSION = 8;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
+const int   CODE_VERSION = 9;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
 
 // ---- Message service linking the ESP32 and the website ----
 const char* MQTT_HOST = "broker.hivemq.com";
@@ -166,7 +166,8 @@ bool sendNtfy(const String& title, const String& message,
   http.addHeader("Tags", tags);
   String where = haveLocation ? GPS_location : approxLocation;   // exact, or approximate
   if (mapsButton && where.length()) {
-    String maps = "https://www.google.com/maps/search/?api=1&query=" + where;
+    String q = where; q.replace(",", "%2C");   // a plain comma would break ntfy's "Actions" list (error 400)
+    String maps = "https://www.google.com/maps/search/?api=1&query=" + q;
     http.addHeader("Click", maps);    // tapping the notification opens Maps
     http.addHeader("Actions", "view, Open in Maps, " + maps);
   }
