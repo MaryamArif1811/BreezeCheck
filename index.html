@@ -450,8 +450,10 @@ let checking = false;
 let usbPresent = null;   // null = not known yet
 let usbGrey = true;    // starts grey so it never flashes blue on refresh
 function setUsbGrey(grey) {
+  const turnedBlue = usbGrey && !grey;
   usbGrey = grey;
   const u = document.getElementById("usbBtn");
+  if (turnedBlue && !deviceId) popEl(u);   // ESP32 found (plugged in now, or already plugged in on load): grow-shrink
   u.classList.toggle("usbOff", grey);
   u.setAttribute("aria-disabled", grey ? "true" : "false");
   u.title = grey ? "Plug the ESP32 into this laptop" : "";
@@ -466,7 +468,7 @@ async function updateUsbBtn() {
     });
   } catch (e) { usbPresent = false; }
   setUsbGrey(!usbPresent);
-  if (usbPresent && was === false) { if (!deviceId) popEl(document.getElementById("usbBtn")); checkUploaded(); setTimeout(checkUploaded, 2500); }   // just plugged in: check its code straight away (and once more in case it was still starting)
+  if (usbPresent && was === false) { checkUploaded(); setTimeout(checkUploaded, 2500); }   // just plugged in: check its code straight away (and once more in case it was still starting)
 }
 updateUsbBtn();
 setInterval(updateUsbBtn, 1000);   // grey while the ESP32 isn't plugged in, blue as soon as it is
