@@ -231,7 +231,7 @@
     <div class="body">
       <div class="title">Input AC temperature</div>
       <div class="row">
-        <input id="ac" type="number" inputmode="decimal" step="0.5" placeholder="e.g. 24">
+        <input id="ac" type="number" inputmode="decimal" step="any" placeholder="e.g. 24.5">
         <span>°C</span>
       </div>
       <div class="err" id="acErr"></div>
@@ -633,11 +633,8 @@ function render() {
   toLive.setAttribute("aria-disabled", next !== -1 ? "true" : "false");
   if (next === -1) setText("liveMsg", "");
   if (next !== current) {
-    const wasWorking = current >= 0;
     current = next;
     if (next >= 0) spotlight(next);
-    // All 4 steps just finished: go to the live sensing page
-    else if (wasWorking) setTimeout(() => { leaving = true; location.href = liveLink(); }, 1500);
   }
 
   if (needEqualize) { needEqualize = false; equalize(); }
