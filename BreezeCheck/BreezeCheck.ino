@@ -29,7 +29,7 @@
 
   USING IT
    1. Upload.
-   2. Open the BreezeCheck website in Chrome or Edge on the same laptop
+   2. Open the BreezeCheck website in Chrome, Edge or Opera on the same laptop
       (ESP32 still plugged in) and click "Connect ESP32 to WiFi".
       Pick your WiFi, type the password (and username if it needs one).
    Everything (WiFi and settings) is forgotten when the ESP32 is switched

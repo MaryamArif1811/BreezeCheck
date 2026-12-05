@@ -529,7 +529,8 @@ function startLink() {
   if (!deviceId) {
     document.getElementById("discBtn").hidden = true;
     const e = document.getElementById("conn"); e.className = "off";
-    setText("conn", "BreezeCheck is offline. Plug the ESP32 into this laptop, upload BreezeCheck.ino in Arduino IDE (board: ESP32 Dev Module, port: COM7, then click the → arrow at the top left), then come back here and connect it to WiFi.");
+    setText("conn", "BreezeCheck is offline. Plug the ESP32 into this laptop, upload BreezeCheck.ino in Arduino IDE (board: ESP32 Dev Module, port: COM7, then click the → arrow at the top left), then come back here and connect it to WiFi." +
+      ("serial" in navigator ? "" : " To connect it, open this page in Chrome, Edge or Opera on a computer."));
     // Not connected: point to "Connect ESP32 to WiFi" (grows and shrinks, and the jump bar leads to it)
     current = 0; updateJump();
     showSubscribe();   // no device chosen: Step 2 shows no message or buttons yet
