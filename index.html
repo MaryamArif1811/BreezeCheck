@@ -685,6 +685,12 @@ function render() {
 function liveClick(e) {
   if (!document.getElementById("toLive").classList.contains("locked")) { setText("liveMsg", ""); return; }
   e.preventDefault();
+  // Not connected: say that instead of listing the steps
+  if (!(client && client.connected && espOnline)) {
+    setText("liveMsg", "BreezeCheck is not connected. Connect it first, then complete all the steps.");
+    if (!deviceId) { const t = connectTarget(); t.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => popEl(t), 500); }
+    return;
+  }
   const missing = [0, 1, 2, 3].filter(i => !state || !isDone(i));
   setText("liveMsg", "Please complete all fields: " + missing.map(i => "Step " + (i + 1)).join(", "));
   const i = missing[0];
