@@ -834,6 +834,8 @@ function showSubscribe() {
   // No device type yet: no message, no topic (just "...") and no Copy / Subscribe button
   const note = document.getElementById("subNote");
   note.hidden = !kind;
+  document.querySelector("#b2 .pwa").hidden = !kind;          // "Don't have a phone or tablet?..."
+  document.querySelector("#b2 .topicRow").hidden = !kind;     // topic box + Copy / Subscribe
   note.innerHTML = kind === "phone"
     ? "Open ntfy, tap <b>+</b>, paste this topic and tap <b>Subscribe</b>:"
     : "Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):";
