@@ -140,6 +140,8 @@
   footer { width: 100%; text-align: center; color: #160694; font-family: Corbel, "Segoe UI", sans-serif; font-size: 1.2rem; padding: 16px 16px 40px; border-top: 2px solid #160694; }
   #connRow { width: min(560px, 92vw); display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; margin: -12px 0 -4px; }
   #connRow #conn { margin: 0; width: auto; }
+  #connRow #connErr { flex-basis: 100%; text-align: center; margin: 0; min-height: 0; }
+  #connRow #connErr:empty { display: none; }
   /* Connect box: ID box sits on the same line as its Done button */
   #idBox .body { padding-bottom: 82px; }
   #idBox .idRow { position: absolute; left: 34px; right: 150px; bottom: 22px; }
@@ -166,7 +168,7 @@
 <header><h1><span class="emoji">&#x2744;&#xFE0F;</span>BreezeCheck<span class="emoji">&#x2744;&#xFE0F;</span></h1></header>
 
 <main>
-  <div id="connRow"><p id="conn">Connecting to BreezeCheck...</p><button id="discBtn" onclick="disconnect()" hidden>Disconnect</button><button id="usbBtn" onclick="usbSetup()" hidden>Connect ESP32 to WiFi</button></div>
+  <div id="connRow"><p id="conn">Connecting to BreezeCheck...</p><button id="discBtn" onclick="disconnect()" hidden>Disconnect</button><button id="usbBtn" onclick="usbSetup()" hidden>Connect ESP32 to WiFi</button><p class="err" id="connErr"></p></div>
 
   <!-- Shown only if the page was opened without a BreezeCheck ID -->
   <section class="box" id="idBox" hidden>
@@ -558,7 +560,7 @@ function updateConn() {
   const fresh = Date.now() - lastStatusAt < 15000;
   if (!client || !client.connected) { e.className = "off"; setText("conn", "Connecting to the internet..."); }
   else if (!espOnline || !fresh) { e.className = "off"; setText("conn", "BreezeCheck is offline - check that it's switched on and set up on WiFi."); }
-  else { e.className = ""; setText("conn", "BreezeCheck is online" + (state && state.wifi ? " (on " + state.wifi + ")" : "")); }
+  else { e.className = ""; setText("connErr", ""); setText("conn", "BreezeCheck is online" + (state && state.wifi ? " (on " + state.wifi + ")" : "")); }
 }
 
 // Sends settings to the ESP32 and waits for it to confirm
@@ -687,8 +689,10 @@ function liveClick(e) {
   e.preventDefault();
   // Not connected: say that instead of listing the steps
   if (!(client && client.connected && espOnline)) {
-    setText("liveMsg", "BreezeCheck is not connected. Connect it first, then complete all the steps.");
-    if (!deviceId) { const t = connectTarget(); t.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => popEl(t), 500); }
+    // shown next to the "Connect ESP32 to WiFi" button (top of the page), not under Live sensing
+    setText("liveMsg", "");
+    setText("connErr", "BreezeCheck is not connected. Connect it first, then complete all the steps.");
+    const t = connectTarget(); t.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => popEl(t), 500);
     return;
   }
   const missing = [0, 1, 2, 3].filter(i => !state || !isDone(i));
