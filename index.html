@@ -773,6 +773,15 @@ function liveClick(e) {
   if (!(client && client.connected && espOnline)) {
     // shown under Live sensing, in place of "Please complete all fields"
     setText("liveMsg", "BreezeCheck is not connected. Connect it first, then complete all the steps.");
+    // the browser's own (orange "!") bubble, under "Connect ESP32 to WiFi"
+    const u = document.getElementById("usbBtn");
+    if (!u.hidden) {
+      u.scrollIntoView({ block: "center" });   // jump (not glide) so the bubble isn't closed by scrolling
+      u.setCustomValidity("BreezeCheck is not connected. Connect it first, then complete all the steps.");
+      u.reportValidity();
+      const clear = () => { u.setCustomValidity(""); ["click", "blur"].forEach(t => u.removeEventListener(t, clear)); };
+      ["click", "blur"].forEach(t => u.addEventListener(t, clear));
+    }
     return;
   }
   const missing = [0, 1, 2, 3].filter(i => !state || !isDone(i));
