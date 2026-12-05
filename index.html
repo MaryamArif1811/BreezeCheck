@@ -807,13 +807,13 @@ function addedKind() {
 }
 function showSubscribe() {
   const kind = addedKind();
-  const can = !!deviceId && (kind ? kind === "computer" : !isIOS);
+  // No device type yet: no Copy / Subscribe button until one is chosen in Step 1
   document.getElementById("subNote").innerHTML = kind === "phone"
     ? "On your phone or tablet, open ntfy, tap <b>+</b> and type or paste this topic:"
     : kind === "computer" ? "Tap <b>Subscribe</b> to open ntfy in the browser:"
-    : "Tap <b>Subscribe</b> (or open ntfy, tap <b>+</b> and paste this topic):";
-  document.getElementById("subBtn").hidden = !can;
-  document.getElementById("copyBtn").hidden = can;
+    : "Add a device in Step 1 first. This is your topic:";
+  document.getElementById("subBtn").hidden = kind !== "computer" || !deviceId;
+  document.getElementById("copyBtn").hidden = kind !== "phone";
 }
 
 function copyTopic() {
