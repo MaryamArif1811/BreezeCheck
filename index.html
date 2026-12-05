@@ -503,6 +503,7 @@ function startLink() {
     document.getElementById("discBtn").hidden = true;
     const e = document.getElementById("conn"); e.className = "off";
     setText("conn", "BreezeCheck is offline - check that it's switched on and set up on WiFi. Please connect this device to BreezeCheck-Setup.");
+    current = 0; updateJump();   // the jump bar still points to Step 1
     return;
   }
   base = "breezecheck/" + deviceId;
