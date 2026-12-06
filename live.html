@@ -109,6 +109,11 @@
   .acRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 4px solid currentColor; }
   #live.paused { border-color: #8a8aa3; color: #6b6b85; }
   #live h2 { margin: 0 0 8px; font-size: 1.3rem; font-weight: normal; }
+  /* slides in under the box when BreezeCheck couldn't send the alert notification */
+  #ntfyFail { width: min(560px, 92vw); margin: 0; text-align: center; color: #c00000; font-size: 1.05rem;
+              max-height: 0; opacity: 0; overflow: hidden; transform: translateY(-10px);
+              transition: max-height .5s ease, opacity .5s ease, transform .5s ease, margin .5s ease; }
+  #ntfyFail.show { max-height: 90px; opacity: 1; transform: none; margin-top: 16px; }
   #liveState { margin: 0 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* full name is in the Item row */
   #live .grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; }
   #live.alert { border-color: #c00000; color: #c00000; animation: flash 1s infinite; }
@@ -153,6 +158,8 @@
       <span>Updated</span><span id="lUpd"><span class="dot"></span><span id="lAgo">-</span></span>
     </div>
   </section>
+
+  <p id="ntfyFail">Couldn't send the notification. Trying again in 30 seconds.</p>
 
   <p class="note" id="shareLine" hidden>Go to <a id="shareLink"></a> to view Live Sensing on other devices.</p>
 
@@ -266,7 +273,7 @@ function sayHello() {
 }
 
 // The latest BreezeCheck.ino version (must match CODE_VERSION in BreezeCheck.ino)
-const LATEST_CODE = 12;
+const LATEST_CODE = 13;
 function updateConn() {
   if (leaving) return;   // keep showing "Disconnecting..."
   const e = document.getElementById("conn");
@@ -327,6 +334,7 @@ function render() {
   const acOn = state.acOn !== false;
   const alerting = state.alert && state.open && acOn;   // closed = back to normal straight away
   live.classList.toggle("alert", alerting);
+  document.getElementById("ntfyFail").classList.toggle("show", alerting && state.ntfyFailed === true);
   live.classList.toggle("paused", !acOn);
   // heading always "Live sensing"; one status line under it (always one line, so the box keeps its height)
   setText("liveState",

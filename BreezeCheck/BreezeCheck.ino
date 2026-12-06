@@ -48,7 +48,7 @@
 
 // ---- The BreezeCheck website ----
 const char* WEBSITE_URL = "https://maryamarif1811.github.io/BreezeCheck/";
-const int   CODE_VERSION = 12;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
+const int   CODE_VERSION = 13;   // the website checks this to see if the latest BreezeCheck.ino is uploaded
 
 // ---- Message service linking the ESP32 and the website ----
 const char* MQTT_HOST = "broker.hivemq.com";
@@ -261,6 +261,8 @@ void fetchApproxLocation() {
 const unsigned long FIRST_OPEN_GRACE_MS = 60000UL;
 bool          wasReady   = false;
 bool          inGrace    = false;
+bool          alertNotified = false;   // the alert notification has been sent for this opening
+bool          ntfyFailed    = false;   // the last alert notification couldn't be sent (shown on the website)
 unsigned long graceStart = 0;
 
 void checkAlert() {
@@ -275,27 +277,33 @@ void checkAlert() {
   wasReady = ready;
   if (inGrace && (!isOpen || !ready || millis() - graceStart >= FIRST_OPEN_GRACE_MS)) inGrace = false;
 
-  bool shouldAlert = ready && isOpen && isHot && !inGrace;
+  bool shouldAlert = ready && isOpen && isHot;   // the website flashes red straight away, even in the first minute
 
   if (shouldAlert) {
-    if (!alertActive || millis() - lastAlertSent >= REMIND_EVERY_MS) {
+    if (!alertActive) { alertActive = true; alertNotified = false; publishStatus(); }   // website first
+    // the notification waits for the first minute (see above); after that it's instant
+    if (!inGrace && (!alertNotified || millis() - lastAlertSent >= REMIND_EVERY_MS)) {
       String msg = Item_name + " is open and the room is warming up";
-
-      if (!alertActive) { alertActive = true; publishStatus(); }   // website first, then the (slower) notification
       bool ok = sendNtfy("BreezeCheck alert", msg, "high", "warning,snowflake", true);
+      alertNotified = true;
+      if (ntfyFailed != !ok) { ntfyFailed = !ok; publishStatus(); }   // website shows / hides "Couldn't send"
       // If sending failed, try again in 30 s instead of waiting 10 min
       lastAlertSent = ok ? millis() : millis() - REMIND_EVERY_MS + 30000UL;
     }
-    if (!alertActive) statusChanged = true;
-    alertActive = true;
   } else if (alertActive && !acOn) {
     alertActive = false;        // AC switched off: stop alerting quietly
+    alertNotified = false;
+    ntfyFailed = false;
     statusChanged = true;
   } else if (alertActive) {
     alertActive = false;
+    ntfyFailed = false;
     publishStatus();            // website stops flashing straight away, then the (slower) notification
-    String why = isOpen ? "The room has cooled down." : (Item_name + " is closed.");
-    sendNtfy("BreezeCheck: all good", why, "default", "white_check_mark", false);
+    if (alertNotified) {        // only say "all good" if an alert was actually sent
+      String why = isOpen ? "The room has cooled down." : (Item_name + " is closed.");
+      sendNtfy("BreezeCheck: all good", why, "default", "white_check_mark", false);
+    }
+    alertNotified = false;
   }
 }
 
@@ -321,6 +329,7 @@ void publishStatus() {
   j += "\"open\":"      + String(isOpen ? "true" : "false") + ",";
   j += "\"hot\":"       + String(isHot ? "true" : "false") + ",";
   j += "\"alert\":"     + String(alertActive ? "true" : "false") + ",";
+  j += "\"ntfyFailed\":" + String(ntfyFailed ? "true" : "false") + ",";
   j += "\"gps\":\""     + GPS_location + "\",";
   j += "\"approx\":\""  + approxLocation + "\",";
   j += "\"approxPlace\":\"" + jsonEscape(approxPlace) + "\",";
