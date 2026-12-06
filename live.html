@@ -109,6 +109,7 @@
   .acRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 4px solid currentColor; }
   #live.paused { border-color: #8a8aa3; color: #6b6b85; }
   #live h2 { margin: 0 0 8px; font-size: 1.3rem; font-weight: normal; }
+  #liveState { margin: 0 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* full name is in the Item row */
   #live .grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; }
   #live.alert { border-color: #c00000; color: #c00000; animation: flash 1s infinite; }
   @keyframes flash { 50% { background: #ffe1e1; } }
@@ -141,6 +142,7 @@
 
   <section id="live">
     <h2 id="liveTitle">Live sensing</h2>
+    <p id="liveState">-</p>
     <div class="grid">
       <span>Item</span><span id="lItem">-</span>
       <span>Status</span><span id="lOpen">-</span>
@@ -326,10 +328,11 @@ function render() {
   const alerting = state.alert && state.open && acOn;   // closed = back to normal straight away
   live.classList.toggle("alert", alerting);
   live.classList.toggle("paused", !acOn);
-  setText("liveTitle",
-    !acOn ? "Live sensing (paused: AC is off)" :
+  // heading always "Live sensing"; one status line under it (always one line, so the box keeps its height)
+  setText("liveState",
+    !acOn ? "Paused: AC is off" :
     alerting ? "⚠ " + state.item + " is open and the room is warming up!" :
-    ready ? "Live sensing" : "Live sensing (finish steps 3 and 4 to start)");
+    ready ? "✓ All good" : "Finish steps 3 and 4 to start");
   setText("lItem", state.item || "-");
   setText("lOpen", state.open ? "Open" : "Closed");
   setText("lRoom", state.room === null ? "reading..." :
