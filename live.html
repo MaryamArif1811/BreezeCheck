@@ -111,15 +111,15 @@
   #live h2 { margin: 0 0 8px; font-size: 1.3rem; font-weight: normal; }
   /* box with an x that slides down from the top when BreezeCheck couldn't send the alert notification */
   #ntfyFail { position: fixed; left: 50%; top: 18px; z-index: 50; width: min(760px, 94vw);
-              display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 22px;
+              display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 18px;
               background: #FFFFFF; color: #c00000; border: 4px solid #c00000; border-radius: 26px; animation: flash 1s infinite;   /* same as the "open" box */
               box-shadow: 0 6px 18px rgba(0,0,0,.18); font-size: 1.05rem;
               transform: translate(-50%, -160%); opacity: 0; pointer-events: none;
               transition: transform .5s ease, opacity .5s ease; }
   #ntfyFail.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
   #ntfyFail span { flex: 1; }
-  .failIcon { flex: none; width: 28px; height: 28px; fill: none; stroke: #c00000; stroke-width: 2.2; stroke-linecap: round; }
-  #ntfyX { flex: none; width: 34px; height: 34px; padding: 0; border: none; border-radius: 50%; background: none;
+  .failIcon { flex: none; width: 24px; height: 24px; fill: none; stroke: #c00000; stroke-width: 2.2; stroke-linecap: round; }
+  #ntfyX { flex: none; width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: none;
            color: #c00000; font-size: 1.7rem; line-height: 1; cursor: pointer; font-family: inherit; }
   #ntfyX:hover { background: #ffe1e1; }
   #liveState { margin: 0 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* full name is in the Item row */
