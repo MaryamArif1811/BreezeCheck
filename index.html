@@ -173,6 +173,7 @@
   .vbub i { flex: none; width: 20px; height: 20px; border-radius: 3px; background: #F29900; color: #FFFFFF;
             font: bold 14px/20px "Segoe UI", system-ui, sans-serif; text-align: center; font-style: normal; }
   #conn { white-space: pre-line; }   /* line break in the long message */
+  #wifiGo.incomplete { background: #b9b9c6; border-color: #b9b9c6; color: #FFFFFF; }   /* fields not filled yet (still shows the bubbles) */
   #usbBtn.usbOff { background: #b9b9c6; color: #FFFFFF; cursor: not-allowed; }   /* no ESP32 plugged in: does nothing */
   /* "Connect ESP32 to WiFi" always goes on the line under the message */
   #connRow:has(#usbBtn:not([hidden])) #conn { flex-basis: 100%; text-align: center; }
@@ -586,7 +587,8 @@ async function usbScan() {
     row(n.ssid, (n.rssi > -55 ? "Strong" : n.rssi > -70 ? "Good" : "Weak") + (n.open ? " · open" : n.enterprise ? " · username 🔒" : " · 🔒"), r => usbPick(r, n)); });
   row("Other / hidden network...", "", r => usbPick(r, { ssid: "", open: false, enterprise: false }));
   row("↻ Search again", "", () => usbScan());
-  document.getElementById("wNeed").onchange = () => { document.getElementById("wUser").hidden = !document.getElementById("wNeed").checked; };
+  document.getElementById("wNeed").onchange = () => { document.getElementById("wUser").hidden = !document.getElementById("wNeed").checked; updateGo(); };
+  ["wSsid", "wUser", "wPass"].forEach(id => document.getElementById(id).addEventListener("input", updateGo));
 }
 let usbNet = null;   // the WiFi picked in the list
 function usbPick(r, n) {
@@ -599,7 +601,17 @@ function usbPick(r, n) {
   document.getElementById("wUser").hidden = !n.enterprise; document.getElementById("wUser").value = "";
   document.getElementById("wPass").hidden = n.open; document.getElementById("wPass").value = "";
   document.getElementById("wifiGo").disabled = false;
+  updateGo();
   (n.ssid ? (n.enterprise ? document.getElementById("wUser") : document.getElementById("wPass")) : s).focus({ preventScroll: true });
+}
+// Connect looks grey until the needed fields are filled (clicking it still shows the orange bubbles)
+function updateGo() {
+  const need = document.getElementById("wNeed").checked;
+  const ssidEl = document.getElementById("wSsid"), userEl = document.getElementById("wUser"), passEl = document.getElementById("wPass");
+  const missing = !ssidEl.value.trim() ||
+                  (need && !userEl.value.trim()) ||
+                  (!passEl.hidden && !passEl.value && usbNet && usbNet.ssid);
+  document.getElementById("wifiGo").classList.toggle("incomplete", !!missing);
 }
 async function usbJoin() {
   const ssid = document.getElementById("wSsid").value.trim();
