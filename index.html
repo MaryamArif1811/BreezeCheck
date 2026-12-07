@@ -596,7 +596,7 @@ function usbPick(r, n) {
   document.querySelectorAll("#wifiList .net").forEach(x => x.classList.remove("sel")); r.classList.add("sel");
   document.getElementById("wifiForm").hidden = false;
   const s = document.getElementById("wSsid"); s.value = n.ssid; s.hidden = !!n.ssid;
-  document.getElementById("wNeedRow").hidden = !!n.ssid;
+  document.getElementById("wNeedRow").hidden = !!n.open;
   document.getElementById("wNeed").checked = !!n.enterprise;
   document.getElementById("wUser").hidden = !n.enterprise; document.getElementById("wUser").value = "";
   document.getElementById("wPass").hidden = n.open; document.getElementById("wPass").value = "";
